@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="420" viewBox="0 0 560 420">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <text x="280" y="36" text-anchor="middle" fill="#000000" font-size="18" font-weight="bold" font-family="Microsoft YaHei,SimHei,sans-serif">SQLite 用户表 users（与 app.py 一致）</text>
+  <text x="280" y="56" text-anchor="middle" fill="#333333" font-size="10" font-family="Consolas,monospace">ensure_optional_columns() · CREATE TABLE IF NOT EXISTS users</text>
+
+  <rect x="40" y="72" width="480" height="300" rx="8" fill="none" stroke="#000000" stroke-width="2"/>
+  <text x="60" y="100" fill="#000000" font-size="14" font-weight="bold" font-family="Consolas,monospace">users</text>
+  <line x1="40" y1="110" x2="520" y2="110" stroke="#000000" stroke-width="1.5"/>
+
+  <text x="52" y="138" fill="#000000" font-size="11" font-family="Consolas,monospace">id</text>
+  <text x="200" y="138" fill="#000000" font-size="11" font-family="Consolas,monospace">INTEGER</text>
+  <text x="320" y="138" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">PRIMARY KEY AUTOINCREMENT</text>
+
+  <line x1="40" y1="148" x2="520" y2="148" stroke="#cccccc" stroke-width="1"/>
+
+  <text x="52" y="176" fill="#000000" font-size="11" font-family="Consolas,monospace">username</text>
+  <text x="200" y="176" fill="#000000" font-size="11" font-family="Consolas,monospace">TEXT</text>
+  <text x="320" y="176" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">NOT NULL UNIQUE（登录名）</text>
+
+  <line x1="40" y1="186" x2="520" y2="186" stroke="#cccccc" stroke-width="1"/>
+
+  <text x="52" y="214" fill="#000000" font-size="11" font-family="Consolas,monospace">password_hash</text>
+  <text x="200" y="214" fill="#000000" font-size="11" font-family="Consolas,monospace">TEXT</text>
+  <text x="320" y="214" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">NOT NULL（SHA256 摘要，非明文）</text>
+
+  <line x1="40" y1="224" x2="520" y2="224" stroke="#cccccc" stroke-width="1"/>
+
+  <text x="52" y="252" fill="#000000" font-size="11" font-family="Consolas,monospace">role</text>
+  <text x="200" y="252" fill="#000000" font-size="11" font-family="Consolas,monospace">TEXT</text>
+  <text x="320" y="252" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">NOT NULL DEFAULT 'readonly'（readonly / editor / admin）</text>
+
+  <line x1="40" y1="262" x2="520" y2="262" stroke="#cccccc" stroke-width="1"/>
+
+  <text x="52" y="290" fill="#000000" font-size="11" font-family="Consolas,monospace">created_at</text>
+  <text x="200" y="290" fill="#000000" font-size="11" font-family="Consolas,monospace">TEXT</text>
+  <text x="320" y="290" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">DEFAULT CURRENT_TIMESTAMP</text>
+
+  <line x1="40" y1="300" x2="520" y2="300" stroke="#cccccc" stroke-width="1"/>
+
+  <text x="60" y="340" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">旧库补列：若缺 role 列则 ALTER ADD COLUMN role … DEFAULT 'readonly'</text>
+  <text x="60" y="358" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">管理员维护：/admin/users · ON CONFLICT(username) 更新口令与角色</text>
+
+  <text x="280" y="400" text-anchor="middle" fill="#666666" font-size="9" font-family="Consolas,monospace">ubox.db</text>
+</svg>

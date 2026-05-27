@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}意义 - 植物 U-box 蛋白综合信息数据库{% endblock %}
+{% block content %}
+<section class="section section-compact">
+    <p><a href="{{ url_for('home') }}">返回专题首页</a></p>
+    <h1>研究意义</h1>
+    <p class="note">从基础研究、功能解析与育种应用三个层面阐释 U-box 家族的科学意义。</p>
+</section>
+
+<section class="section topic-banner intro-hero">
+    <div class="detail-hero-main">
+        <div class="detail-title-row">
+            <span class="detail-badge">研究意义</span>
+            <span class="detail-badge detail-badge-soft">植物功能基因组</span>
+        </div>
+        <h1>为什么要研究 U-box</h1>
+        <p>U-box 基因普遍参与植物抗逆响应、免疫反应和发育稳态调控，是揭示植物蛋白质稳态网络及信号通路交互机制的重要研究切入点。</p>
+        <div class="entry-inline-links">
+            <span class="chip">抗逆响应</span>
+            <span class="chip">免疫调控</span>
+            <span class="chip">发育稳态</span>
+            <span class="chip">候选基因</span>
+        </div>
+        <div class="topic-subnav topic-subnav-inline" aria-label="页面目录">
+            <a href="#path">研究路径</a>
+            <a href="#value-dimensions">价值拆解</a>
+            <a href="#significance-summary">核心结论</a>
+        </div>
+    </div>
+    <div class="detail-mini topic-highlight-card">
+        <span>科研示意</span>
+        <svg viewBox="0 0 240 180" width="100%" role="img" aria-label="植物 U-box 研究意义示意图">
+            <defs>
+                <linearGradient id="plantSigBg" x1="0" x2="1" y1="0" y2="1">
+                    <stop offset="0%" stop-color="#ecfeff"/>
+                    <stop offset="100%" stop-color="#f8fafc"/>
+                </linearGradient>
+            </defs>
+            <rect x="6" y="6" width="228" height="168" rx="18" fill="url(#plantSigBg)" stroke="#bae6fd"/>
+            <path d="M52 138 C70 98, 90 72, 122 52 C150 36, 174 34, 190 42" fill="none" stroke="#16a34a" stroke-width="6" stroke-linecap="round"/>
+            <path d="M82 106 C96 92, 110 82, 126 76" fill="none" stroke="#22c55e" stroke-width="4" stroke-linecap="round"/>
+            <path d="M92 126 C108 112, 124 100, 140 94" fill="none" stroke="#22c55e" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="164" cy="56" r="16" fill="#7c3aed" opacity="0.95"/>
+            <circle cx="188" cy="82" r="10" fill="#2563eb" opacity="0.9"/>
+            <circle cx="160" cy="118" r="10" fill="#ea580c" opacity="0.9"/>
+            <text x="124" y="154" text-anchor="middle" fill="#0f172a" font-size="14" font-weight="700">从机制到育种</text>
+        </svg>
+        <div class="mini-metrics">
+            <div>
+                <strong>基础</strong>
+                <span>机制解析</span>
+            </div>
+            <div>
+                <strong>应用</strong>
+                <span>候选基因挖掘</span>
+            </div>
+            <div>
+                <strong>平台</strong>
+                <span>数据支撑</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="path">
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">研究路径图</h2>
+            <p class="note">从基因注释走向应用转化，形成清晰的研究闭环。</p>
+        </div>
+    </div>
+    <div class="charts">
+        <div>
+            <svg class="topic-illustration" viewBox="0 0 760 240" role="img" aria-label="U-box 基因研究路径图">
+                <defs>
+                    <linearGradient id="sigBg" x1="0" x2="1" y1="0" y2="1">
+                        <stop offset="0%" stop-color="#ecfeff"/>
+                        <stop offset="100%" stop-color="#f8fafc"/>
+                    </linearGradient>
+                </defs>
+                <rect x="10" y="20" width="740" height="200" rx="22" fill="url(#sigBg)" stroke="#bae6fd"/>
+                <rect x="50" y="72" width="130" height="78" rx="16" fill="#2563eb"/>
+                <rect x="220" y="72" width="130" height="78" rx="16" fill="#7c3aed"/>
+                <rect x="390" y="72" width="130" height="78" rx="16" fill="#0f766e"/>
+                <rect x="560" y="72" width="130" height="78" rx="16" fill="#ea580c"/>
+                <text x="115" y="104" text-anchor="middle" fill="#fff" font-size="18" font-weight="700">基因注释</text>
+                <text x="115" y="128" text-anchor="middle" fill="#fff" font-size="14">序列 / 结构 / 同源性</text>
+                <text x="285" y="104" text-anchor="middle" fill="#fff" font-size="18" font-weight="700">功能预测</text>
+                <text x="285" y="128" text-anchor="middle" fill="#fff" font-size="14">互作网络 / 底物识别</text>
+                <text x="455" y="104" text-anchor="middle" fill="#fff" font-size="18" font-weight="700">机制解析</text>
+                <text x="455" y="128" text-anchor="middle" fill="#fff" font-size="14">胁迫 / 激素 / 发育</text>
+                <text x="625" y="104" text-anchor="middle" fill="#fff" font-size="18" font-weight="700">育种应用</text>
+                <text x="625" y="128" text-anchor="middle" fill="#fff" font-size="14">候选基因 / 性状改良</text>
+                <line x1="180" y1="111" x2="220" y2="111" stroke="#334155" stroke-width="4" marker-end="url(#sigArrow)"/>
+                <line x1="350" y1="111" x2="390" y2="111" stroke="#334155" stroke-width="4" marker-end="url(#sigArrow)"/>
+                <line x1="520" y1="111" x2="560" y2="111" stroke="#334155" stroke-width="4" marker-end="url(#sigArrow)"/>
+                <defs>
+                    <marker id="sigArrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+                        <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+                    </marker>
+                </defs>
+                <text x="380" y="188" text-anchor="middle" fill="#475569" font-size="16">从基础研究走向应用转化</text>
+            </svg>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="value-dimensions">
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">意义拆解</h2>
+            <p class="note">分成基础研究、应用研究和平台建设三个层面，更适合专题展示。</p>
+        </div>
+    </div>
+    <div class="detail-stack">
+        <div class="detail-mini">
+            <span>基础研究意义</span>
+            <strong>帮助理解植物蛋白稳态、信号传递和应激响应之间的耦合关系。</strong>
+        </div>
+        <div class="detail-mini">
+            <span>应用研究意义</span>
+            <strong>为抗旱、抗盐、抗病等优良性状的候选基因挖掘提供理论依据。</strong>
+        </div>
+        <div class="detail-mini">
+            <span>平台建设意义</span>
+            <strong>通过统一的数据入口和标准化注释，提高后续研究的可复用性与协同效率。</strong>
+        </div>
+    </div>
+</section>
+
+<section class="detail-grid section">
+    <article class="detail-item detail-item-wide">
+        <span>专业表述</span>
+        <strong>U-box 家族研究不仅有助于解析植物逆境适应和免疫调控的分子基础，也为优异性状分子设计与精准育种提供候选靶点。</strong>
+    </article>
+    <article class="detail-item">
+        <span>应用方向</span>
+        <strong>适用于抗逆性评估、关键调控基因筛选以及遗传改良策略制定。</strong>
+    </article>
+    <article class="detail-item">
+        <span>数据库意义</span>
+        <strong>通过集中整合注释、序列与统计信息，提升研究人员对 U-box 数据的检索、比对与复用能力。</strong>
+    </article>
+</section>
+
+<section class="section topic-summary" id="significance-summary">
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">核心结论</h2>
+            <p class="note">用更简洁的方式总结专题价值。</p>
+        </div>
+    </div>
+    <div class="knowledge-grid">
+        <article class="knowledge-card">
+            <h3>基础价值</h3>
+            <p>U-box 研究有助于解释植物蛋白稳态如何与激素、免疫和环境应答通路相互耦合，并揭示复杂生命过程中的调控节点。</p>
+        </article>
+        <article class="knowledge-card">
+            <h3>应用价值</h3>
+            <p>通过识别关键 U-box 成员，可为抗旱、抗盐、抗病等优良性状的候选基因挖掘和功能验证提供依据。</p>
+        </article>
+        <article class="knowledge-card">
+            <h3>平台价值</h3>
+            <p>借助统一的数据整合与标准化展示，研究者可以更高效地检索、比对和复用 U-box 相关信息，提高专题研究的整体效率。</p>
+        </article>
+        <article class="knowledge-card">
+            <h3>专题价值</h3>
+            <p>该专题将演化背景、分子机制和生物学意义串联起来，使研究者能够形成从“是什么”到“为什么重要”的完整认知链路。</p>
+        </article>
+    </div>
+</section>
+{% endblock %}

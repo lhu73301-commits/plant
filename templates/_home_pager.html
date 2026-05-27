@@ -1,0 +1,62 @@
+<div class="pager">
+    {% if page > 1 %}
+        <a href="{{ url_for('index', q=q, gene=gene, keyword=keyword, species=species, chromosome=chromosome, min_len=min_len, max_len=max_len, has_protein_seq=has_protein_seq, has_dna_seq=has_dna_seq, sort_by=sort_by, sort_dir=sort_dir, page=page-1) }}">上一页</a>
+    {% else %}
+        <span class="pager-disabled" aria-disabled="true">上一页</span>
+    {% endif %}
+    {% if page < total_pages %}
+        <a href="{{ url_for('index', q=q, gene=gene, keyword=keyword, species=species, chromosome=chromosome, min_len=min_len, max_len=max_len, has_protein_seq=has_protein_seq, has_dna_seq=has_dna_seq, sort_by=sort_by, sort_dir=sort_dir, page=page+1) }}">下一页</a>
+    {% else %}
+        <span class="pager-disabled" aria-disabled="true">下一页</span>
+    {% endif %}
+
+    <form id="jumpPageForm" method="get" action="{{ url_for('index') }}" style="display:inline-flex; align-items:center; gap:8px; margin-left:12px;" data-total-pages="{{ total_pages }}">
+        <input type="hidden" name="q" value="{{ q }}">
+        <input type="hidden" name="gene" value="{{ gene }}">
+        <input type="hidden" name="keyword" value="{{ keyword }}">
+        <input type="hidden" name="species" value="{{ species }}">
+        <input type="hidden" name="chromosome" value="{{ chromosome }}">
+        <input type="hidden" name="min_len" value="{{ min_len }}">
+        <input type="hidden" name="max_len" value="{{ max_len }}">
+        <input type="hidden" name="has_protein_seq" value="{{ has_protein_seq }}">
+        <input type="hidden" name="has_dna_seq" value="{{ has_dna_seq }}">
+        <input type="hidden" name="sort_by" value="{{ sort_by }}">
+        <input type="hidden" name="sort_dir" value="{{ sort_dir }}">
+        <label for="jump_page">跳转到</label>
+        <input
+            id="jump_page"
+            name="page"
+            type="number"
+            min="1"
+            max="{{ total_pages }}"
+            value="{{ page }}"
+            style="width:80px;"
+        >
+        <button type="submit">跳转</button>
+    </form>
+</div>
+<script>
+    (function () {
+        const form = document.getElementById("jumpPageForm");
+        const input = document.getElementById("jump_page");
+        if (!form || !input) return;
+
+        function clampPage() {
+            const min = Number(input.min) || 1;
+            const formMax = Number(form.dataset.totalPages);
+            const inputMax = Number(input.max);
+            const max = Number.isFinite(formMax) && formMax >= min
+                ? formMax
+                : (Number.isFinite(inputMax) && inputMax >= min ? inputMax : null);
+            let value = Number(input.value);
+            if (!Number.isFinite(value)) value = min;
+            value = Math.floor(value);
+            if (value < min) value = min;
+            if (max !== null && value > max) value = max;
+            input.value = String(value);
+        }
+
+        input.addEventListener("blur", clampPage);
+        form.addEventListener("submit", clampPage);
+    })();
+</script>

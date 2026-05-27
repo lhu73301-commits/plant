@@ -1,0 +1,22 @@
+gene_id,gene_name,species,chromosome,start_pos,end_pos,strand,protein_length,subcellular_location,description,pubmed_id,dna_sequence,protein_sequence
+AT3G07360,PUB22,Arabidopsis thaliana,Chr3,2268714,2271024,+,378,Cytoplasm,U-box E3 ubiquitin ligase involved in stress signaling,17513501,ATGGCTGATGATGCTGATGACCTGA,TMAAAMTD
+AT5G18320,PUB23,Arabidopsis thaliana,Chr5,6012102,6014520,-,371,Nucleus,U-box protein with ARM repeats linked to immunity,17513501,ATGGCTCGTATCGATCGTATCGATC,MRIDRID
+AT2G33340,PUB13,Arabidopsis thaliana,Chr2,14178344,14182589,+,660,Plasma membrane,Regulates receptor-mediated immune responses,19056880,ATGCGTATGCCCGATATCGGATCGA,MRMPDIGS
+LOC_Os02g33590,SPL11,Oryza sativa,Chr2,20123011,20127452,-,455,Nucleus,Critical regulator of programmed cell death and defense,12486231,ATGAAACCCGGGTTTAAACCCGGGA,MKPGFKPG
+LOC_Os06g34390,OsPUB67,Oryza sativa,Chr6,19876543,19880990,+,415,Cytoplasm,U-box gene associated with drought tolerance,31964865,ATGCCCAAATTTGGGCCCAAATTTG,MPKFGPKF
+Glyma.08G123400,GmPUB1,Glycine max,Chr8,15022345,15027100,+,402,Nucleus,Soybean U-box ligase involved in ABA signaling,28522501,ATGGGCAAATCCGGCAAATCCGGCA,MGKSGKSG
+Acora.M055800,,,scaffold_308,11115,14749,-1,,,(1 of 2) PTHR23500:SF44 - SUGAR TRANSPORT PROTEIN 5,,,
+Acora.M047100,,,scaffold_246,7342,14819,-1,,,(1 of 2) PTHR48021:SF1 - GH07001P-RELATED,,,
+Acora.M047200,,,scaffold_246,17904,18562,-1,,,(1 of 2) IPR029013 - HP0062-like domain,,,
+Acora.M073600,,,scaffold_483,6069,13949,1,,,"(1 of 1) KOG0659//KOG0661 - Cdk activating kinase (CAK)/RNA polymerase II transcription initiation/nucleotide excision repair factor TFIIH/TFIIK, kinase subunit CDK7 // MAPK related serine/threonine protein kinase",,,
+Acora.M073600,,,scaffold_483,6069,13949,1,,,"(1 of 1) KOG0659//KOG0661 - Cdk activating kinase (CAK)/RNA polymerase II transcription initiation/nucleotide excision repair factor TFIIH/TFIIK, kinase subunit CDK7 // MAPK related serine/threonine protein kinase",,,
+Acora.M073600,,,scaffold_483,6069,13949,1,,,"(1 of 1) KOG0659//KOG0661 - Cdk activating kinase (CAK)/RNA polymerase II transcription initiation/nucleotide excision repair factor TFIIH/TFIIK, kinase subunit CDK7 // MAPK related serine/threonine protein kinase",,,
+Acora.M073600,,,scaffold_483,6069,13949,1,,,"(1 of 1) KOG0659//KOG0661 - Cdk activating kinase (CAK)/RNA polymerase II transcription initiation/nucleotide excision repair factor TFIIH/TFIIK, kinase subunit CDK7 // MAPK related serine/threonine protein kinase",,,
+Acora.M073600,,,scaffold_483,6069,13949,1,,,"(1 of 1) KOG0659//KOG0661 - Cdk activating kinase (CAK)/RNA polymerase II transcription initiation/nucleotide excision repair factor TFIIH/TFIIK, kinase subunit CDK7 // MAPK related serine/threonine protein kinase",,,
+Acora.M073700,,,scaffold_483,7829,7954,1,,,,,,
+Acora.M073800,,,scaffold_483,13951,17074,-1,,,(1 of 3) PTHR46058:SF26 - PROTEIN BREVIS RADIX-LIKE 1,,,
+Acora.M073800,,,scaffold_483,13951,17074,-1,,,(1 of 3) PTHR46058:SF26 - PROTEIN BREVIS RADIX-LIKE 1,,,
+Acora.M073500,,,scaffold_483,4,1690,1,,,(1 of 2) PTHR31618:SF7 - MECHANOSENSITIVE ION CHANNEL PROTEIN 4-RELATED,,,
+Acora.M047500,,,scaffold_251,21506,23625,-1,,,(1 of 3) PTHR33021:SF234 - EARLY NODULIN-LIKE PROTEIN 7,,,
+Acora.M047600,,,scaffold_251,23519,26019,-1,,,(1 of 2) PTHR23076:SF56 - AAA-TYPE ATPASE FAMILY PROTEIN,,,
+Acora.M047400,,,scaffold_251,10979,17824,1,,,"(1 of 7) IPR014770//IPR014772 - Munc13 homology 1 // Mammalian uncoordinated homology 13, domain 2",,,

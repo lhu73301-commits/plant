@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <defs>
+    <marker id="m" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <polygon points="0 0, 7 3.5, 0 7" fill="#000"/>
+    </marker>
+  </defs>
+
+  <text x="320" y="34" text-anchor="middle" fill="#000" font-size="16" font-weight="bold" font-family="Microsoft YaHei,SimHei,sans-serif">系统请求处理流程</text>
+
+  <rect x="170" y="52" width="300" height="44" rx="6" fill="#fff" stroke="#000" stroke-width="1.8"/>
+  <text x="320" y="72" text-anchor="middle" fill="#000" font-size="12" font-weight="bold" font-family="Microsoft YaHei,sans-serif">浏览器</text>
+  <text x="320" y="88" text-anchor="middle" fill="#000" font-size="9.5" font-family="Consolas,monospace">GET/POST · fetch /api/* · LocalStorage</text>
+  <line x1="320" y1="96" x2="320" y2="110" stroke="#000" stroke-width="1.6" marker-end="url(#m)"/>
+
+  <rect x="120" y="110" width="400" height="50" rx="6" fill="#fff" stroke="#000" stroke-width="1.8"/>
+  <text x="320" y="132" text-anchor="middle" fill="#000" font-size="12" font-weight="bold" font-family="Consolas,monospace">Flask · app.py</text>
+  <text x="320" y="150" text-anchor="middle" fill="#000" font-size="9.5" font-family="Microsoft YaHei,sans-serif">路由 · Session · role_required · sqlite3</text>
+
+  <line x1="320" y1="160" x2="130" y2="180" stroke="#000" stroke-width="1.3" marker-end="url(#m)"/>
+  <line x1="320" y1="160" x2="320" y2="180" stroke="#000" stroke-width="1.3" marker-end="url(#m)"/>
+  <line x1="320" y1="160" x2="510" y2="180" stroke="#000" stroke-width="1.3" marker-end="url(#m)"/>
+
+  <rect x="40" y="180" width="180" height="52" rx="6" fill="#fff" stroke="#000" stroke-width="1.5"/>
+  <text x="130" y="200" text-anchor="middle" fill="#000" font-size="11" font-weight="bold" font-family="Microsoft YaHei,sans-serif">页面</text>
+  <text x="130" y="218" text-anchor="middle" fill="#000" font-size="9" font-family="Consolas,monospace">templates · static</text>
+
+  <rect x="230" y="180" width="180" height="52" rx="6" fill="#fff" stroke="#000" stroke-width="1.5"/>
+  <text x="320" y="200" text-anchor="middle" fill="#000" font-size="11" font-weight="bold" font-family="Microsoft YaHei,sans-serif">数据库</text>
+  <text x="320" y="218" text-anchor="middle" fill="#000" font-size="9" font-family="Consolas,monospace">ubox.db · sqlite3</text>
+
+  <rect x="420" y="180" width="180" height="52" rx="6" fill="#fff" stroke="#000" stroke-width="1.5"/>
+  <text x="510" y="200" text-anchor="middle" fill="#000" font-size="11" font-weight="bold" font-family="Microsoft YaHei,sans-serif">扩展模块</text>
+  <text x="510" y="218" text-anchor="middle" fill="#000" font-size="8.5" font-family="Consolas,monospace">workbench · literature_*</text>
+
+  <line x1="320" y1="232" x2="320" y2="252" stroke="#999" stroke-width="1" stroke-dasharray="5 4" marker-end="url(#m)"/>
+
+  <rect x="150" y="252" width="340" height="36" rx="5" fill="#fff" stroke="#999" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="320" y="272" text-anchor="middle" fill="#333" font-size="9" font-family="Microsoft YaHei,sans-serif">可选 urllib：Ensembl / UniProt / PubMed</text>
+  <text x="320" y="284" text-anchor="middle" fill="#666" font-size="7.5" font-family="Microsoft YaHei,sans-serif">回填与文献同步 · 非必经</text>
+</svg>

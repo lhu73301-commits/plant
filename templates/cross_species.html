@@ -1,0 +1,389 @@
+{% extends "base.html" %}
+{% block title %}跨物种比较 - 植物 U-box 蛋白综合信息数据库{% endblock %}
+{% block extra_head %}
+<style>
+.xc-wrap { max-width: 1180px; margin: 0 auto; }
+.xc-panels { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; align-items: start; }
+@media (max-width: 960px) { .xc-panels { grid-template-columns: 1fr; } }
+.xc-drop-zone {
+    min-height: 56px; border: 2px dashed var(--border-strong); border-radius: 12px;
+    padding: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    background: var(--surface-soft);
+}
+.xc-drop-zone.drag-over { border-color: var(--brand); background: var(--brand-soft); }
+.xc-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px;
+    border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+    cursor: grab; font-size: 13px; user-select: none;
+}
+.xc-chip:active { cursor: grabbing; }
+.xc-chip.in-slot { background: color-mix(in srgb, var(--brand-soft) 70%, var(--surface)); border-color: var(--brand); }
+.xc-chip .xc-remove { cursor: pointer; opacity: 0.7; font-weight: bold; }
+.xc-pool { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.xc-slot-label { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+.xc-svg-wrap { overflow: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-soft); }
+.xc-tag-exp { color: #b45309; font-weight: 600; }
+body.dark-mode .xc-tag-exp { color: #fbbf24; }
+.xc-tag-con { color: #1d4ed8; font-weight: 600; }
+body.dark-mode .xc-tag-con { color: #93c5fd; }
+.xc-seq { font-family: ui-monospace, Consolas, monospace; font-size: 11px; overflow-x: auto; white-space: pre; }
+.xc-muted { font-size: 12px; color: var(--text-muted); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="xc-wrap section">
+    <header class="intro-hero detail-title-row">
+        <div>
+            <h1>跨物种比较</h1>
+            <p class="note">从下方池拖拽 <strong>2～3</strong> 个物种到槽位（从左到右为比较顺序），生成共线性圈图、启发式直系同源表、N 端序列保守性比对，以及亚家族扩张/收缩提示。</p>
+        </div>
+        <span class="detail-badge">本地数据 · 启发式推断</span>
+    </header>
+
+    <section class="section">
+        <h2 class="section-title">选择物种</h2>
+        <p class="xc-muted">拖拽物种名到「物种 1 / 2 / 3」槽位；槽位内可点 × 移除。至少填满前两个槽位。</p>
+        <div class="xc-panels">
+            <div>
+                <div class="xc-slot-label">可选物种池</div>
+                <div id="xc-pool" class="xc-pool" aria-label="物种池">
+                    {% for sp in species_list %}
+                    <span class="xc-chip" draggable="true" data-species="{{ sp }}">{{ sp }}</span>
+                    {% else %}
+                    <p class="note">数据库中暂无物种数据，请先在「基因数据」中导入或上传。</p>
+                    {% endfor %}
+                </div>
+            </div>
+            <div>
+                {% for i in range(3) %}
+                <div style="margin-bottom:12px;">
+                    <div class="xc-slot-label">物种 {{ i + 1 }} {% if i < 2 %}（必选）{% else %}（可选）{% endif %}</div>
+                    <div id="xc-slot-{{ i }}" class="xc-drop-zone" data-slot="{{ i }}"></div>
+                </div>
+                {% endfor %}
+                <button type="button" id="xc-run" class="copy-btn">生成比较</button>
+                <button type="button" id="xc-clear" class="copy-btn" style="margin-left:8px;">清空槽位</button>
+                <p id="xc-msg" class="note" style="margin-top:10px;"></p>
+            </div>
+        </div>
+    </section>
+
+    <section id="xc-results" class="section" hidden>
+        <h2 class="section-title">共线性圈图（简化）</h2>
+        <p id="xc-circle-note" class="xc-muted"></p>
+        <div class="xc-svg-wrap">
+            <svg id="xc-circos" viewBox="0 0 920 920" width="100%" height="640" aria-label="共线性圈图"></svg>
+        </div>
+
+        <h2 class="section-title" style="margin-top:2rem;">直系同源（亚家族代表）</h2>
+        <p class="xc-muted">同一亚家族（如 PUB13）在各物种中选染色体位置靠前的一条作为代表；多拷贝时请结合系统发育。</p>
+        <div style="overflow-x:auto;">
+            <table class="detail-table" id="xc-ortholog-table">
+                <thead><tr id="xc-orth-head"><th>亚家族</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <h2 class="section-title" style="margin-top:2rem;">亚家族规模（扩张 / 收缩）</h2>
+        <div style="overflow-x:auto;">
+            <table class="detail-table" id="xc-trend-table">
+                <thead><tr id="xc-trend-head"><th>亚家族</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <h2 class="section-title" style="margin-top:2rem;">结构域 / N 端序列保守性（前 120 aa）</h2>
+        <p class="xc-muted">参考列为所选物种顺序中首个有序列者；「*」示与参考相同氨基酸。</p>
+        <div id="xc-domain-root"></div>
+
+        <p id="xc-disclaimer" class="note" style="margin-top:1.5rem;"></p>
+    </section>
+</div>
+
+<script>
+(function () {
+    var apiUrl = "{{ url_for('api_cross_species_analyze') }}";
+    var slots = [document.getElementById("xc-slot-0"), document.getElementById("xc-slot-1"), document.getElementById("xc-slot-2")];
+    var pool = document.getElementById("xc-pool");
+    var msg = document.getElementById("xc-msg");
+    var dragging = null;
+
+    function chipLabel(el) { return el.getAttribute("data-species"); }
+
+    function moveChipToSlot(chip, slotEl) {
+        if (!chip || !slotEl) return;
+        var sp = chipLabel(chip);
+        slots.forEach(function (s) {
+            if (!s) return;
+            Array.from(s.querySelectorAll(".xc-chip")).forEach(function (c) {
+                if (chipLabel(c) === sp) c.remove();
+            });
+        });
+        Array.from(pool.querySelectorAll(".xc-chip")).forEach(function (c) {
+            if (chipLabel(c) === sp) c.remove();
+        });
+        chip.classList.add("in-slot");
+        var rm = document.createElement("span");
+        rm.className = "xc-remove";
+        rm.textContent = "×";
+        rm.onclick = function () {
+            chip.classList.remove("in-slot");
+            rm.remove();
+            pool.appendChild(chip);
+        };
+        chip.appendChild(rm);
+        slotEl.appendChild(chip);
+    }
+
+    pool.addEventListener("dragstart", function (e) {
+        var t = e.target.closest(".xc-chip");
+        if (!t) return;
+        dragging = t;
+        e.dataTransfer.effectAllowed = "move";
+    });
+    slots.forEach(function (slot) {
+        if (!slot) return;
+        slot.addEventListener("dragover", function (e) {
+            e.preventDefault();
+            slot.classList.add("drag-over");
+        });
+        slot.addEventListener("dragleave", function () { slot.classList.remove("drag-over"); });
+        slot.addEventListener("drop", function (e) {
+            e.preventDefault();
+            slot.classList.remove("drag-over");
+            if (dragging) moveChipToSlot(dragging, slot);
+            dragging = null;
+        });
+    });
+
+    document.getElementById("xc-clear").onclick = function () {
+        slots.forEach(function (slot) {
+            if (!slot) return;
+            Array.from(slot.querySelectorAll(".xc-chip")).forEach(function (c) {
+                c.classList.remove("in-slot");
+                var x = c.querySelector(".xc-remove");
+                if (x) x.remove();
+                pool.appendChild(c);
+            });
+        });
+        msg.textContent = "";
+    };
+
+    function selectedSpeciesOrder() {
+        var out = [];
+        slots.forEach(function (slot) {
+            if (!slot) return;
+            var c = slot.querySelector(".xc-chip");
+            if (c) out.push(chipLabel(c));
+        });
+        return out;
+    }
+
+    function renderCircos(data) {
+        var svg = document.getElementById("xc-circos");
+        svg.innerHTML = "";
+        var species = data.species_order || [];
+        var n = species.length;
+        if (!n) return;
+        var cx = 460, cy = 460;
+        var gap = 0.07 * 2 * Math.PI;
+        var sector = (2 * Math.PI - gap * n) / n;
+        var R_outer = 400;
+        var R_inner = 270;
+        var R_link = 335;
+        var angleMap = {};
+
+        function polar(ax, ay, r, ang) {
+            return [cx + r * Math.cos(ang), cy + r * Math.sin(ang)];
+        }
+
+        species.forEach(function (sp, k) {
+            var a0 = -Math.PI / 2 + k * (sector + gap);
+            var a1 = a0 + sector;
+            angleMap[sp] = { a0: a0, a1: a1 };
+            var arcPath = function (r0, r1) {
+                var p0s = polar(cx, cy, r0, a0), p0e = polar(cx, cy, r0, a1);
+                var p1e = polar(cx, cy, r1, a1), p1s = polar(cx, cy, r1, a0);
+                var large = a1 - a0 > Math.PI ? 1 : 0;
+                return "M " + p0s[0] + "," + p0s[1] + " A " + r0 + "," + r0 + " 0 " + large + " 1 " + p0e[0] + "," + p0e[1]
+                    + " L " + p1e[0] + "," + p1e[1] + " A " + r1 + "," + r1 + " 0 " + large + " 0 " + p1s[0] + "," + p1s[1] + " Z";
+            };
+            var band = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            band.setAttribute("d", arcPath(R_outer, R_inner));
+            band.setAttribute("fill", ["#dbeafe", "#fce7f3", "#dcfce7"][k % 3]);
+            band.setAttribute("stroke", "#64748b");
+            band.setAttribute("stroke-width", "1");
+            band.setAttribute("opacity", "0.92");
+            svg.appendChild(band);
+            var mid = (a0 + a1) / 2;
+            var tp = polar(cx, cy, R_outer + 28, mid);
+            var text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            text.setAttribute("x", tp[0]);
+            text.setAttribute("y", tp[1]);
+            text.setAttribute("text-anchor", "middle");
+            text.setAttribute("font-size", "13");
+            text.setAttribute("fill", "#334155");
+            text.textContent = sp.length > 22 ? sp.slice(0, 20) + "…" : sp;
+            svg.appendChild(text);
+
+            var genes = data.genes_for_circle[sp] || [];
+            var nfull = (data.species_gene_counts && data.species_gene_counts[sp]) || genes.length || 1;
+            genes.forEach(function (g) {
+                var tfrac = nfull ? (g.i + 0.5) / nfull : 0.5;
+                var ang = a0 + tfrac * (a1 - a0);
+                var p = polar(cx, cy, R_link, ang);
+                var dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                dot.setAttribute("cx", p[0]);
+                dot.setAttribute("cy", p[1]);
+                dot.setAttribute("r", "3");
+                dot.setAttribute("fill", "#475569");
+                var title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+                title.textContent = g.gene_id + " | " + (g.gene_name || "") + " | " + g.subfamily;
+                dot.appendChild(title);
+                svg.appendChild(dot);
+            });
+        });
+
+        var colors = ["#6366f1", "#db2777", "#059669"];
+        (data.circle_links || []).forEach(function (lk, idx) {
+            var spA = lk.a.species, spB = lk.b.species;
+            var Am = angleMap[spA], Bm = angleMap[spB];
+            if (!Am || !Bm) return;
+            var na = lk.a.n || 1, nb = lk.b.n || 1;
+            var ia = lk.a.index, ib = lk.b.index;
+            var angA = Am.a0 + ((ia + 0.5) / na) * (Am.a1 - Am.a0);
+            var angB = Bm.a0 + ((ib + 0.5) / nb) * (Bm.a1 - Bm.a0);
+            var pa = polar(cx, cy, R_link, angA);
+            var pb = polar(cx, cy, R_link, angB);
+            var c1 = polar(cx, cy, R_link * 0.35, (angA + angB) / 2);
+            var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            var d = "M " + pa[0] + "," + pa[1] + " Q " + c1[0] + "," + c1[1] + " " + pb[0] + "," + pb[1];
+            path.setAttribute("d", d);
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke", colors[lk.pair_index % colors.length]);
+            path.setAttribute("stroke-width", "1.2");
+            path.setAttribute("opacity", "0.45");
+            var title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+            title.textContent = lk.subfamily + ": " + lk.a.gene_id + " ↔ " + lk.b.gene_id;
+            path.appendChild(title);
+            svg.insertBefore(path, svg.firstChild);
+        });
+    }
+
+    function buildTableHead(rowId, species) {
+        var tr = document.getElementById(rowId);
+        if (!tr) return;
+        while (tr.cells.length > 1) tr.deleteCell(-1);
+        species.forEach(function (sp) {
+            var th = document.createElement("th");
+            th.textContent = sp.length > 30 ? sp.slice(0, 28) + "…" : sp;
+            tr.appendChild(th);
+        });
+    }
+
+    function fillTables(data) {
+        var species = data.species_order || [];
+        buildTableHead("xc-orth-head", species);
+        buildTableHead("xc-trend-head", species);
+        var ot = document.querySelector("#xc-ortholog-table tbody");
+        ot.innerHTML = "";
+        (data.ortholog_groups || []).forEach(function (og) {
+            var tr = document.createElement("tr");
+            var td0 = document.createElement("td");
+            td0.textContent = og.subfamily;
+            tr.appendChild(td0);
+            species.forEach(function (sp) {
+                var td = document.createElement("td");
+                var m = (og.members || []).find(function (x) { return x.species === sp; });
+                td.textContent = m ? (m.gene_name || m.gene_id) + " (" + m.gene_id + ")" : "—";
+                tr.appendChild(td);
+            });
+            ot.appendChild(tr);
+        });
+
+        var tt = document.querySelector("#xc-trend-table tbody");
+        tt.innerHTML = "";
+        (data.family_trends || []).forEach(function (ft) {
+            var tr = document.createElement("tr");
+            var td0 = document.createElement("td");
+            td0.textContent = ft.subfamily;
+            tr.appendChild(td0);
+            species.forEach(function (sp) {
+                var td = document.createElement("td");
+                var p = ft.per_species[sp];
+                if (!p) { td.textContent = "—"; tr.appendChild(td); return; }
+                var span = document.createElement("span");
+                span.textContent = p.count + " ";
+                td.appendChild(span);
+                if (p.tag === "expanded") {
+                    var b = document.createElement("span");
+                    b.className = "xc-tag-exp";
+                    b.textContent = "扩张";
+                    td.appendChild(b);
+                } else if (p.tag === "contracted") {
+                    var b2 = document.createElement("span");
+                    b2.className = "xc-tag-con";
+                    b2.textContent = "收缩";
+                    td.appendChild(b2);
+                }
+                tr.appendChild(td);
+            });
+            tt.appendChild(tr);
+        });
+
+        var dr = document.getElementById("xc-domain-root");
+        dr.innerHTML = "";
+        (data.domain_blocks || []).forEach(function (blk) {
+            var sec = document.createElement("div");
+            sec.className = "detail-item detail-item-wide";
+            sec.style.marginBottom = "16px";
+            sec.innerHTML = "<strong>" + blk.subfamily + "</strong> · 参考物种：" + blk.reference_species + " · 窗口 " + blk.window_aa + " aa";
+            blk.rows.forEach(function (row) {
+                var p = document.createElement("div");
+                p.style.marginTop = "8px";
+                var head = document.createElement("div");
+                head.textContent = row.species + (row.gene_id ? " · " + row.gene_id : "") + (row.identity_pct != null ? " · 一致性 " + row.identity_pct + "%" : "");
+                p.appendChild(head);
+                if (row.fragment) {
+                    var pre = document.createElement("div");
+                    pre.className = "xc-seq";
+                    pre.textContent = row.fragment + "\n" + row.match_bar;
+                    p.appendChild(pre);
+                }
+                sec.appendChild(p);
+            });
+            dr.appendChild(sec);
+        });
+    }
+
+    document.getElementById("xc-run").onclick = function () {
+        var order = selectedSpeciesOrder();
+        if (order.length < 2) {
+            msg.textContent = "请至少选择 2 个物种。";
+            return;
+        }
+        msg.textContent = "计算中…";
+        fetch(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ species: order })
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (pack) {
+            if (!pack.ok) {
+                msg.textContent = pack.j.error || "请求失败";
+                return;
+            }
+            var data = pack.j;
+            msg.textContent = "基因总数：" + (data.genes_total || 0) + "。";
+            document.getElementById("xc-results").hidden = false;
+            document.getElementById("xc-circle-note").textContent = data.genes_on_circle_note || "";
+            document.getElementById("xc-disclaimer").textContent = data.disclaimer || "";
+            renderCircos(data);
+            fillTables(data);
+        }).catch(function (e) {
+            msg.textContent = "错误：" + (e.message || String(e));
+        });
+    };
+})();
+</script>
+{% endblock %}

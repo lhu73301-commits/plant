@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}植物 U-box 蛋白综合信息数据库{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body{% block body_attr %}{% endblock %}>
+    <header class="app-shell-header">
+        <a class="site-logo site-logo-circle" href="{{ url_for('home') }}" aria-label="返回首页">
+            <span class="site-logo-mark" aria-hidden="true">
+                <svg viewBox="0 0 48 48" role="img" aria-hidden="true" focusable="false">
+                    <defs>
+                        <linearGradient id="logoGrad" x1="0" x2="1" y1="0" y2="1">
+                            <stop offset="0%" stop-color="currentColor" stop-opacity="0.95"/>
+                            <stop offset="100%" stop-color="currentColor" stop-opacity="0.65"/>
+                        </linearGradient>
+                    </defs>
+                    <circle cx="24" cy="24" r="18" fill="none" stroke="currentColor" stroke-width="2.2" opacity="0.8"/>
+                    <path d="M24 10 C29 14, 33 21, 32 28 C26 28, 20 25, 16 19 C18 14, 21 11, 24 10Z" fill="url(#logoGrad)"/>
+                    <path d="M24 11 L24 35" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>
+                    <path d="M24 20 C28 20, 31 18, 34 15" fill="none" stroke="#86efac" stroke-width="1.8" stroke-linecap="round"/>
+                    <path d="M24 24 C21 24, 18 23, 14 21" fill="none" stroke="#bbf7d0" stroke-width="1.8" stroke-linecap="round"/>
+                    <circle cx="35" cy="13" r="2.2" fill="#ffffff" opacity="0.9"/>
+                </svg>
+            </span>
+            <span class="site-logo-text site-logo-label" aria-hidden="true">
+                <strong>PUB DB</strong>
+            </span>
+        </a>
+        <div class="nav-stack">
+            <nav class="app-tabs app-tabs-primary" aria-label="主导航">
+                <a class="app-tab {% if request.endpoint == 'home' %}active{% endif %}" href="{{ url_for('home') }}"><span class="app-tab-text">首页</span></a>
+                <a class="app-tab {% if request.endpoint == 'index' %}active{% endif %}" href="{{ url_for('index') }}"><span class="app-tab-text">浏览</span></a>
+                <a class="app-tab {% if request.endpoint == 'integrations' %}active{% endif %}" href="{{ url_for('integrations') }}"><span class="app-tab-text">工具</span></a>
+                <a class="app-tab {% if request.endpoint == 'cross_species_compare_view' %}active{% endif %}" href="{{ url_for('cross_species_compare_view') }}"><span class="app-tab-text">跨物种</span></a>
+                <a class="app-tab {% if request.endpoint == 'knowledge_graph_view' %}active{% endif %}" href="{{ url_for('knowledge_graph_view') }}"><span class="app-tab-text">知识图谱</span></a>
+                <a class="app-tab {% if request.endpoint == 'literature_qa' %}active{% endif %}" href="{{ url_for('literature_qa') }}"><span class="app-tab-text">文献</span></a>
+                <a class="app-tab {% if request.endpoint in ['ppt_agent', 'ppt_agent_generate', 'ppt_agent_download'] %}active{% endif %}" href="{{ url_for('ppt_agent') }}"><span class="app-tab-text">PPT</span></a>
+                <a class="app-tab {% if request.endpoint == 'research_workspace_home' or request.endpoint == 'research_workspace_project' or request.endpoint == 'research_workspace_report' %}active{% endif %}" href="{{ url_for('research_workspace_home') }}"><span class="app-tab-text">工作台</span></a>
+                <a class="app-tab {% if request.endpoint == 'expression_atlas_view' %}active{% endif %}" href="{{ url_for('expression_atlas_view') }}"><span class="app-tab-text">表达图谱</span></a>
+                <a class="app-tab {% if request.endpoint == 'api_docs' %}active{% endif %}" href="{{ url_for('api_docs') }}"><span class="app-tab-text">API</span></a>
+                <a class="app-tab {% if request.endpoint in ['topic_source', 'topic_mechanism', 'topic_significance', 'topic_value'] %}active{% endif %}" href="{{ url_for('topic_source') }}"><span class="app-tab-text">关于</span></a>
+            </nav>
+            <nav class="sub-tabs" aria-label="二级标签导航">
+                {% if request.endpoint == 'integrations' %}
+                    <a class="sub-tab" href="#alphafold-overview">AlphaFold 概览</a>
+                    <a class="sub-tab" href="#alphafold-submit">提交任务</a>
+                    <a class="sub-tab" href="#alphafold-history">历史结果</a>
+                    <a class="sub-tab" href="#alphafold-list">任务列表</a>
+                {% elif request.endpoint in ['topic_source', 'topic_mechanism', 'topic_significance', 'topic_value'] %}
+                    <a class="sub-tab {% if request.endpoint == 'topic_source' %}active{% endif %}" href="{{ url_for('topic_source') }}">来源</a>
+                    <a class="sub-tab {% if request.endpoint == 'topic_mechanism' %}active{% endif %}" href="{{ url_for('topic_mechanism') }}">机制</a>
+                    <a class="sub-tab {% if request.endpoint == 'topic_significance' %}active{% endif %}" href="{{ url_for('topic_significance') }}">意义</a>
+                    <a class="sub-tab {% if request.endpoint == 'topic_value' %}active{% endif %}" href="{{ url_for('topic_value') }}">价值</a>
+                {% endif %}
+            </nav>
+        </div>
+        <div class="header-util" aria-label="账户与显示">
+            {% if username %}
+                <a class="header-util-link" href="{{ url_for('account_center') }}">{{ username }}</a>
+                {% if is_admin %}
+                    <a class="header-util-link header-util-muted" href="{{ url_for('admin_users') }}">管理</a>
+                {% endif %}
+            {% else %}
+                <a class="header-util-link" href="{{ url_for('login') }}">登录</a>
+            {% endif %}
+            <span id="wb-nav-count-wrap" class="header-wb-wrap">
+                <a class="header-util-link" href="{{ url_for('my_gene_set') }}" title="定制基因集">基因工作台 <span id="wb-nav-count" class="wb-nav-badge" hidden>0</span></a>
+            </span>
+            <button id="themeToggle" class="theme-toggle theme-toggle-compact" type="button" onclick="toggleTheme()">🌙</button>
+            <button class="to-top to-top-compact" type="button" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="返回顶部">↑</button>
+        </div>
+    </header>
+    <main class="container{% block container_class %}{% endblock %}">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer" role="contentinfo">
+        <div class="site-footer-inner">
+            <nav class="site-footer-nav" aria-label="扩展功能">
+                <a href="{{ url_for('stats') }}">统计</a>
+                <a href="{{ url_for('my_gene_set') }}">定制基因集</a>
+                <a href="{{ url_for('knowledge_graph_view') }}">知识图谱</a>
+                <a href="{{ url_for('cross_species_compare_view') }}">跨物种比较</a>
+                <a href="{{ url_for('topic_mechanism') }}">专题</a>
+            </nav>
+            <p class="site-footer-note">植物 U-box 资源库 · 仅供科研使用</p>
+        </div>
+    </footer>
+
+    <script>
+        function getAccentPalette() {
+            const style = getComputedStyle(document.documentElement);
+            const brand = style.getPropertyValue("--brand").trim() || "#2563eb";
+            const brandHover = style.getPropertyValue("--brand-hover").trim() || "#1d4ed8";
+            const soft = style.getPropertyValue("--brand-soft").trim() || "#dbeafe";
+            return [brand, brandHover, soft, "#a855f7", "#22c55e", "#f97316", "#ec4899", "#14b8a6"];
+        }
+        function applyAccent() {
+            const accent = localStorage.getItem("accent_mode") || "ocean";
+            document.documentElement.setAttribute("data-accent", accent);
+        }
+        function setAccent(mode) {
+            localStorage.setItem("accent_mode", mode);
+            applyAccent();
+            document.dispatchEvent(new Event("theme-changed"));
+        }
+        function updateThemeToggleText() {
+            const btn = document.getElementById("themeToggle");
+            if (!btn) return;
+            const isDark = document.body.classList.contains("dark-mode");
+            const short = btn.classList.contains("theme-toggle-compact");
+            btn.textContent = short ? (isDark ? "☀️" : "🌙") : (isDark ? "☀️ 亮色模式" : "🌙 暗色模式");
+            btn.setAttribute("title", isDark ? "切换为亮色" : "切换为暗色");
+        }
+        function applyTheme() {
+            const mode = localStorage.getItem("theme_mode");
+            if (mode === "dark") {
+                document.body.classList.add("dark-mode");
+            } else if (mode !== "light" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+                document.body.classList.add("dark-mode");
+            }
+            updateThemeToggleText();
+        }
+        function toggleTheme() {
+            const isDark = document.body.classList.toggle("dark-mode");
+            localStorage.setItem("theme_mode", isDark ? "dark" : "light");
+            updateThemeToggleText();
+            document.dispatchEvent(new Event("theme-changed"));
+        }
+        applyAccent();
+        applyTheme();
+        document.dispatchEvent(new Event("theme-changed"));
+    </script>
+    <script src="{{ url_for('static', filename='js/workbench_store.js') }}"></script>
+    {% block extra_script %}{% endblock %}
+</body>
+</html>

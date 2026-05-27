@@ -1,0 +1,5 @@
+{
+  "samples": ["Root", "Stem", "Leaf", "Flower", "Seed", "Drought", "Salt"],
+  "note": "预计算演示矩阵：未列出的基因使用 gene_id 哈希确定性生成伪表达值，仅供工作台图表演示；发表请替换为真实 RNA-seq 矩阵。",
+  "overrides": {}
+}

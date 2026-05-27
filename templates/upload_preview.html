@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}导入前校验报告{% endblock %}
+{% block content %}
+<header class="section">
+    <h1>导入前校验报告</h1>
+    <p class="note">源文件：{{ source_filename }}</p>
+</header>
+
+<section class="kpi-grid">
+    <article class="kpi-card">
+        <p class="kpi-label">总行数</p>
+        <p class="kpi-value">{{ report.total_rows }}</p>
+    </article>
+    <article class="kpi-card">
+        <p class="kpi-label">有效行</p>
+        <p class="kpi-value">{{ report.valid_rows }}</p>
+    </article>
+    <article class="kpi-card">
+        <p class="kpi-label">无效行</p>
+        <p class="kpi-value">{{ report.invalid_rows }}</p>
+    </article>
+</section>
+
+<section class="section">
+    <h2 class="section-title">校验详情</h2>
+    <div class="top-links">
+        <span class="note">缺少 gene_id：{{ report.missing_gene_id }}</span>
+        <span class="note">缺少 species：{{ report.missing_species }}</span>
+        <span class="note">文件内重复 gene_id：{{ report.duplicate_in_file }}</span>
+        <span class="note">预计新增：{{ report.will_insert }}</span>
+        <span class="note">预计更新：{{ report.will_update }}</span>
+    </div>
+</section>
+
+{% if invalid_examples %}
+<section class="section">
+    <h2 class="section-title">无效样例（前 {{ invalid_examples|length }} 条）</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>gene_id</th>
+                    <th>species</th>
+                    <th>原因</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for x in invalid_examples %}
+                <tr>
+                    <td>{{ x.gene_id }}</td>
+                    <td>{{ x.species }}</td>
+                    <td>{{ x.reason }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<section class="section">
+    <p class="note">如果文件第一张表没有直接识别到表头，系统会继续尝试整张表的首个非空行；同时支持常见字段名映射。</p>
+    <form method="post" action="{{ url_for('upload_commit') }}" class="form-actions">
+        <input type="hidden" name="payload_json" value="{{ payload_json }}">
+        <input type="hidden" name="source_filename" value="{{ source_filename }}">
+        <button type="submit">确认导入有效数据</button>
+        <a class="btn-link" href="{{ url_for('index') }}">返回数据页</a>
+    </form>
+</section>
+{% endblock %}

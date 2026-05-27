@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}API 接口 · 植物 U-box 基因数据库平台{% endblock %}
+{% block content %}
+<header class="section intro-hero" style="border:none;background:transparent;">
+    <h1>REST API 概览</h1>
+    <p class="note">面向程序的接口，与 Web 界面互补；默认返回 JSON（另有说明的除外）。</p>
+</header>
+
+<section class="section">
+    <h2 class="section-title">基因与任务</h2>
+    <ul class="portal-api-list">
+        <li><code>GET /api/genes</code> — 分页基因记录，支持查询参数（详见服务端实现）。</li>
+        <li><code>GET /api/jobs/&lt;id&gt;</code> — 分析任务的状态与元数据。</li>
+    </ul>
+</section>
+
+<section class="section">
+    <h2 class="section-title">基因工作台</h2>
+    <ul class="portal-api-list">
+        <li><code>POST /api/workbench/heatmap</code></li>
+        <li><code>POST /api/workbench/msa</code></li>
+        <li><code>POST /api/workbench/enrichment</code></li>
+        <li><code>POST /api/workbench/promoter</code></li>
+        <li><code>POST /api/workbench/rows</code></li>
+    </ul>
+</section>
+
+<section class="section">
+    <h2 class="section-title">文献与图谱</h2>
+    <ul class="portal-api-list">
+        <li><code>POST /api/literature-qa/stream</code> — 辅助问答的 SSE 流式输出。</li>
+        <li><code>POST /api/literature-qa/share</code> — 保存可分享的问答包。</li>
+        <li><code>GET /api/knowledge-graph</code> — 本地基因–文献关系图谱数据。</li>
+    </ul>
+</section>
+
+<section class="section">
+    <h2 class="section-title">比较分析</h2>
+    <ul class="portal-api-list">
+        <li><code>POST /api/cross-species/analyze</code> — 跨物种比较载荷。</li>
+    </ul>
+    <p class="note" style="margin-top:1rem;">认证与限流取决于部署配置；请求体字段请参阅 <code>app.py</code>。</p>
+</section>
+{% endblock %}

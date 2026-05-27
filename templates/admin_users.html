@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}用户管理{% endblock %}
+{% block content %}
+        <header class="section section-compact">
+            <p class="form-actions">
+                <a href="{{ url_for('index') }}">返回首页</a>
+                <a class="btn-link" href="{{ url_for('admin_audit') }}">审计日志</a>
+            </p>
+            <h1>用户管理</h1>
+            <p class="note">本页与审计日志仅管理员可访问。</p>
+        </header>
+        {% if msg %}
+            <p class="flash">{{ msg }}</p>
+        {% endif %}
+        <section class="section">
+            <h2 class="section-title">创建或更新用户</h2>
+            <form method="post" class="upload">
+                <label>用户名</label>
+                <input type="text" name="username" required>
+                <label>密码</label>
+                <input type="password" name="password" required>
+                <label>角色</label>
+                <select name="role">
+                    <option value="readonly">readonly</option>
+                    <option value="editor">editor</option>
+                    <option value="admin">admin</option>
+                </select>
+                <button type="submit">创建/重置密码</button>
+            </form>
+        </section>
+        <section class="section">
+            <h2 class="section-title">用户列表</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>用户名</th><th>角色</th><th>创建时间</th></tr></thead>
+                    <tbody>
+                    {% for u in users %}
+                        <tr><td>{{ u['username'] }}</td><td>{{ u['role'] }}</td><td>{{ u['created_at'] }}</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+{% endblock %}

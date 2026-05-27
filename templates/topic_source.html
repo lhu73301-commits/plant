@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}来源 - 植物 U-box 蛋白综合信息数据库{% endblock %}
+{% block content %}
+<section class="section section-compact">
+    <p><a href="{{ url_for('home') }}">返回专题首页</a></p>
+    <h1>来源与演化</h1>
+    <p class="note">聚焦 U-box 结构域的起源背景、演化路径与植物家族扩张特征，帮助用户快速理解该家族的形成脉络。</p>
+</section>
+
+<section class="section topic-banner intro-hero">
+    <div class="detail-hero-main">
+        <div class="detail-title-row">
+            <span class="detail-badge">专题页面</span>
+            <span class="detail-badge detail-badge-soft">起源演化</span>
+        </div>
+        <h1>U-box 的来源</h1>
+        <p>U-box 结构域起源于真核生物早期，并在植物演化过程中经历了显著扩张与功能分化，最终形成了具有代表性的 PUB 家族。</p>
+        <div class="entry-inline-links">
+            <span class="chip">真核起源</span>
+            <span class="chip">结构演化</span>
+            <span class="chip">植物扩张</span>
+            <span class="chip">家族分化</span>
+        </div>
+        <div class="topic-subnav topic-subnav-inline" aria-label="页面目录">
+            <a href="#timeline">发展历程</a>
+            <a href="#compare">结构对比</a>
+            <a href="#expansion">植物扩张</a>
+            <a href="#summary">核心结论</a>
+        </div>
+    </div>
+    <div class="detail-mini topic-highlight-card">
+        <span>演化示意</span>
+        <svg class="topic-illustration" viewBox="0 0 240 180" role="img" aria-label="U-box 起源与演化示意图">
+            <defs>
+                <linearGradient id="sourceBg" x1="0" x2="1" y1="0" y2="1">
+                    <stop offset="0%" stop-color="#f5f3ff"/>
+                    <stop offset="100%" stop-color="#f8fafc"/>
+                </linearGradient>
+            </defs>
+            <rect x="6" y="6" width="228" height="168" rx="18" fill="url(#sourceBg)" stroke="#ddd6fe"/>
+            <circle cx="54" cy="118" r="14" fill="#2563eb"/>
+            <circle cx="102" cy="92" r="14" fill="#7c3aed"/>
+            <circle cx="150" cy="66" r="14" fill="#059669"/>
+            <circle cx="196" cy="46" r="14" fill="#ea580c"/>
+            <path d="M54 118 C78 104, 82 102, 102 92" fill="none" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+            <path d="M102 92 C124 82, 128 78, 150 66" fill="none" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+            <path d="M150 66 C170 56, 176 52, 196 46" fill="none" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+            <text x="54" y="148" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="700">起源</text>
+            <text x="102" y="148" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="700">分化</text>
+            <text x="150" y="148" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="700">扩张</text>
+            <text x="196" y="148" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="700">植物 PUB</text>
+        </svg>
+        <div class="mini-metrics">
+            <div>
+                <strong>真核早期</strong>
+                <span>结构域起源</span>
+            </div>
+            <div>
+                <strong>机制差异</strong>
+                <span>不同于 RING</span>
+            </div>
+            <div>
+                <strong>植物扩张</strong>
+                <span>形成 PUB 家族</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="timeline">
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">U-box 起源发展历程</h2>
+            <p class="note">按照“起源—分化—扩张—应用”梳理关键节点，适合用于专题讲解。</p>
+        </div>
+    </div>
+    <div class="timeline-visual">
+        <div class="timeline-track"></div>
+
+        <article class="timeline-step">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <p class="timeline-kicker">阶段 1</p>
+                <h3>真核生物早期起源</h3>
+                <p>U-box 结构域属于古老的泛素连接酶相关结构，在真核生物早期便已出现。</p>
+            </div>
+        </article>
+
+        <article class="timeline-step">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <p class="timeline-kicker">阶段 2</p>
+                <h3>与 RING 类似但机制不同</h3>
+                <p>它与 RING Finger 都参与蛋白泛素化，但 U-box 通过盐桥和氢键稳定结构，不依赖锌离子。</p>
+            </div>
+        </article>
+
+        <article class="timeline-step">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <p class="timeline-kicker">阶段 3</p>
+                <h3>植物中显著扩张</h3>
+                <p>随着植物适应陆地复杂环境，U-box 家族在植物基因组中快速扩张，形成大量 PUBs。</p>
+            </div>
+        </article>
+
+        <article class="timeline-step">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <p class="timeline-kicker">阶段 4</p>
+                <h3>功能多样化与专题研究</h3>
+                <p>植物 U-box 蛋白逐步参与逆境响应、信号转导和发育调控，成为重要研究对象。</p>
+            </div>
+        </article>
+    </div>
+</section>
+
+<section class="detail-grid section" id="compare">
+    <article class="detail-item detail-item-wide">
+        <span>历史</span>
+        <strong>
+            U-box 的核心是 U-box 结构域，它与 RING Finger 结构域功能相似，均参与蛋白质泛素化过程，
+            但两者在稳定结构的方式上有所不同。
+        </strong>
+    </article>
+    <article class="detail-item">
+        <span>结构区别</span>
+        <strong>
+            RING Finger 依赖半胱氨酸和组氨酸螯合锌离子维持结构；U-box 则通过盐桥和氢键网络稳定构象。
+        </strong>
+    </article>
+    <article class="detail-item">
+        <span>古老起源</span>
+        <strong>
+            U-box 基因可追溯到真核生物早期，在酵母、植物和动物中都能找到相关成员。
+        </strong>
+    </article>
+    <article class="detail-item detail-item-wide" id="expansion">
+        <span>植物扩张</span>
+        <strong>
+            植物在适应陆地环境过程中，U-box 家族经历了显著扩张，并形成了多样化的功能分化。
+        </strong>
+    </article>
+</section>
+
+<section class="section topic-summary" id="summary">
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">页面核心结论</h2>
+            <p class="note">用更直观的方式概括这页内容，方便访客快速浏览。</p>
+        </div>
+    </div>
+    <div class="knowledge-grid">
+        <article class="knowledge-card">
+            <h3>起源背景</h3>
+            <p>U-box 结构域起源于真核生物早期，是一类进化上较为保守的泛素连接酶相关模块，说明其在生命早期就已承担蛋白稳态调控功能。</p>
+        </article>
+        <article class="knowledge-card">
+            <h3>结构特点</h3>
+            <p>与依赖锌离子稳定构象的 RING 结构不同，U-box 主要通过盐桥和氢键网络维持折叠稳定，这种结构差异决定了其独特的分子识别方式。</p>
+        </article>
+        <article class="knowledge-card">
+            <h3>植物扩张</h3>
+            <p>随着植物适应陆地复杂环境和多样化逆境压力，U-box 家族在植物中发生显著扩张，并逐渐形成数量众多、功能分化明显的 PUB 成员。</p>
+        </article>
+        <article class="knowledge-card">
+            <h3>专题意义</h3>
+            <p>本页为后续机制、意义与应用页面奠定演化学基础，帮助读者理解 U-box 为什么会成为植物功能研究中的重要家族。</p>
+        </article>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}个人中心 - 植物 U-box 蛋白综合信息数据库{% endblock %}
+{% block content %}
+<header class="section section-compact">
+    <p><a href="{{ url_for('index') }}">返回基因数据页</a></p>
+    <h1>个人中心</h1>
+    <p class="note">当前账号：{{ username }}｜角色：{{ role }}</p>
+    <div class="af-downloads" style="margin-top:12px;">
+        <a href="{{ url_for('logout') }}">退出登录</a>
+        {% if not username %}
+            <a href="{{ url_for('login', next=url_for('account_center')) }}">前往登录</a>
+        {% endif %}
+    </div>
+</header>
+
+{% if request.args.get('msg') %}
+    <p class="flash" role="status" aria-live="polite">{{ request.args.get('msg') }}</p>
+{% endif %}
+
+<section class="kpi-grid">
+    <article class="kpi-card"><p class="kpi-label">收藏数</p><p class="kpi-value">{{ stats['favorites'] }}</p></article>
+    <article class="kpi-card"><p class="kpi-label">浏览数</p><p class="kpi-value">{{ stats['views'] }}</p></article>
+    <article class="kpi-card"><p class="kpi-label">查询数</p><p class="kpi-value">{{ stats['searches'] }}</p></article>
+</section>
+
+{% if is_admin %}
+<section class="section">
+    <div class="section-head">
+        <h2 class="section-title">用户管理</h2>
+        <div class="entry-inline-links">
+            <a class="btn-link" href="{{ url_for('admin_users') }}">进入用户管理界面</a>
+        </div>
+    </div>
+    <p class="note">管理员可在此创建、更新用户账号，并分配 readonly / editor / admin 角色。</p>
+    <div class="detail-grid">
+        <article class="detail-item">
+            <span>权限说明</span>
+            <strong>用户管理仅对管理员开放，用于维护系统账号和角色。</strong>
+        </article>
+        <article class="detail-item">
+            <span>操作入口</span>
+            <strong>点击上方按钮即可跳转到完整的用户管理页面。</strong>
+        </article>
+    </div>
+</section>
+{% endif %}
+
+<section class="section">
+    <div class="section-head">
+        <h2 class="section-title">最近收藏的基因</h2>
+        <div class="form-actions">
+            <form method="post" action="{{ url_for('clear_favorites') }}">
+                <button type="submit" class="copy-btn danger" onclick="return confirm('确定清空所有收藏吗？');">清空收藏</button>
+            </form>
+            <a class="btn-link" href="{{ url_for('index') }}">继续检索</a>
+        </div>
+    </div>
+    <div class="home-entry-grid">
+        {% for item in favorites[:4] %}
+            <article class="entry-card">
+                <div class="entry-head">
+                    <span class="entry-icon">★</span>
+                    <div>
+                        <h3>{{ item['gene_id'] }}</h3>
+                        <p>{{ item['gene_name'] or '未命名基因' }}</p>
+                    </div>
+                </div>
+                <p>物种：{{ item['species'] or '-' }}｜染色体：{{ item['chromosome'] or '-' }}</p>
+                <div class="entry-inline-links">
+                    <a class="entry-link" href="{{ url_for('gene_detail', gene_pk=item['id']) }}">查看详情</a>
+                </div>
+            </article>
+        {% else %}
+            <div class="detail-mini">暂无收藏记录</div>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="dashboard-grid">
+    <article class="section">
+        <div class="section-head">
+            <h2 class="section-title">我的浏览记录</h2>
+            <form method="post" action="{{ url_for('clear_views') }}">
+                <button type="submit" class="copy-btn danger" onclick="return confirm('确定清空所有浏览记录吗？');">清空记录</button>
+            </form>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>基因 ID</th>
+                        <th>基因主键</th>
+                        <th>浏览时间</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in views %}
+                        <tr>
+                            <td><a href="{{ url_for('gene_detail', gene_pk=item['gene_pk']) }}">{{ item['gene_id'] }}</a></td>
+                            <td>{{ item['gene_pk'] }}</td>
+                            <td>{{ item['viewed_at'] or '-' }}</td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="3">暂无浏览记录</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <article class="section">
+        <div class="section-head">
+            <h2 class="section-title">我的查询记录</h2>
+            <form method="post" action="{{ url_for('clear_searches') }}">
+                <button type="submit" class="copy-btn danger" onclick="return confirm('确定清空所有查询记录吗？');">清空记录</button>
+            </form>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>查询内容</th>
+                        <th>结果数</th>
+                        <th>查询时间</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in searches %}
+                        <tr>
+                            <td>
+                                <div>{{ item['query_text'] }}</div>
+                                <div class="entry-inline-links">
+                                    <a class="btn-link" href="{{ search_links[loop.index0] }}">再次检索</a>
+                                    <form method="post" action="{{ url_for('delete_search_record', record_id=item['id']) }}">
+                                        <button type="submit" class="copy-btn danger" onclick="return confirm('确定删除这条查询记录吗？');">删除</button>
+                                    </form>
+                                </div>
+                            </td>
+                            <td>{{ item['result_count'] }}</td>
+                            <td>{{ item['searched_at'] or '-' }}</td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="3">暂无查询记录</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+</section>
+{% endblock %}

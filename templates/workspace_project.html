@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} · 工作台{% endblock %}
+{% block container_class %} sci-workspace{% endblock %}
+{% block content %}
+<div class="sci-hero">
+    <p class="sci-breadcrumb"><a href="{{ url_for('research_workspace_home') }}">工作台</a> / {{ project.name }}</p>
+    <h1 class="sci-hero-title">{{ project.name }}</h1>
+    {% if project.theme %}<p class="sci-hero-tags">{{ project.theme }}</p>{% endif %}
+    {% if project.description %}<p class="sci-hero-lead">{{ project.description }}</p>{% endif %}
+</div>
+
+<div class="sci-grid">
+    <section class="sci-card sci-card-wide">
+        <h2 class="sci-card-title">保存到本项目</h2>
+        <p class="sci-card-note">将当前页内容、报告或 JSON 快照登记为项目资产（kind：report / literature / kg / go_kegg / agent_trace / note）。</p>
+        <form id="ws-artifact-form" class="sci-form sci-form-row">
+            <input type="hidden" name="project_id" value="{{ project.id }}">
+            <label>类型
+                <select name="kind">
+                    <option value="report">report</option>
+                    <option value="literature">literature</option>
+                    <option value="kg">kg</option>
+                    <option value="go_kegg">go_kegg</option>
+                    <option value="agent_trace">agent_trace</option>
+                    <option value="note">note</option>
+                </select>
+            </label>
+            <label class="sci-grow">标题<input type="text" name="title" required maxlength="240" placeholder="如：OsPUB73 文献综述快照"></label>
+            <label class="sci-grow-full">摘要 / 说明<textarea name="summary" rows="2" maxlength="1200"></textarea></label>
+            <label class="sci-grow-full">载荷 JSON<textarea name="payload" rows="6" placeholder='{"markdown":"..."}'></textarea></label>
+            <button type="submit" class="sci-btn sci-btn-primary">添加资产</button>
+            <span id="ws-art-msg" class="sci-inline-msg"></span>
+        </form>
+    </section>
+</div>
+
+<section class="sci-card sci-card-wide">
+    <h2 class="sci-card-title">项目资产</h2>
+    {% if artifacts %}
+    <table class="sci-table">
+        <thead><tr><th>类型</th><th>标题</th><th>时间</th></tr></thead>
+        <tbody>
+        {% for a in artifacts %}
+        <tr><td><code>{{ a.kind }}</code></td><td>{{ a.title }}</td><td>{{ a.created_at }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="sci-muted">尚无保存项。</p>
+    {% endif %}
+</section>
+
+<script>
+(function () {
+    var form = document.getElementById("ws-artifact-form");
+    if (!form) return;
+    form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var fd = new FormData(form);
+        var raw = (fd.get("payload") || "").trim();
+        var payload = {};
+        if (raw) { try { payload = JSON.parse(raw); } catch (e) { document.getElementById("ws-art-msg").textContent = "JSON 无效"; return; } }
+        var msg = document.getElementById("ws-art-msg");
+        msg.textContent = "提交中…";
+        fetch("{{ url_for('api_workspace_artifact_add') }}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+                project_id: fd.get("project_id"),
+                kind: fd.get("kind"),
+                title: fd.get("title"),
+                summary: fd.get("summary") || "",
+                payload: payload
+            })
+        }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); })
+        .then(function () { window.location.reload(); })
+        .catch(function (e) { msg.textContent = e.message || "失败"; });
+    });
+})();
+</script>
+{% endblock %}

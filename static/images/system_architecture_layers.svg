@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="780" viewBox="0 0 920 780">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <polygon points="0 0, 8 4, 0 8" fill="#000"/>
+    </marker>
+  </defs>
+  <text x="460" y="36" text-anchor="middle" fill="#000000" font-size="20" font-weight="bold" font-family="Microsoft YaHei,SimHei,sans-serif">U-box 植物数据库 — 四层结构（与代码对应）</text>
+  <text x="460" y="58" text-anchor="middle" fill="#333333" font-size="11" font-family="Consolas,monospace">BASE_DIR / ubox.db · templates/ · static/style.css · app.py</text>
+
+  <rect x="60" y="78" width="800" height="118" rx="10" fill="none" stroke="#000" stroke-width="2"/>
+  <text x="80" y="108" fill="#000" font-size="15" font-weight="bold" font-family="Microsoft YaHei,sans-serif">1. 用户交互层</text>
+  <text x="80" y="132" fill="#000" font-size="12" font-family="Microsoft YaHei,sans-serif">用户通过浏览器访问网站，实现数据检索、专题浏览、文件上传、数据导出、统计图查看等操作。</text>
+  <text x="80" y="156" fill="#000" font-size="11" font-family="Microsoft YaHei,sans-serif">另含：文献问答、知识图谱、跨物种比较、分析工作台、用户登录与「定制基因集」等与前后端交互。</text>
+  <text x="80" y="180" fill="#000" font-size="10" font-family="Consolas,monospace">HTTP GET/POST · 部分功能通过 fetch 调用 /api/*（与 templates 内脚本配合）</text>
+
+  <line x1="460" y1="196" x2="460" y2="218" stroke="#000" stroke-width="2" marker-end="url(#ah)"/>
+
+  <rect x="60" y="218" width="800" height="128" rx="10" fill="none" stroke="#000" stroke-width="2"/>
+  <text x="80" y="248" fill="#000" font-size="15" font-weight="bold" font-family="Microsoft YaHei,sans-serif">2. 页面展示层</text>
+  <text x="80" y="272" fill="#000" font-size="12" font-family="Microsoft YaHei,sans-serif">由 templates/ 中 HTML 模板与 static/style.css 等组成，负责页面布局、表格展示、按钮样式、卡片布局与响应式显示。</text>
+  <text x="80" y="296" fill="#000" font-size="11" font-family="Microsoft YaHei,sans-serif">static/ 下另有 JS 与数据文件（如 static/js/）；样式以 style.css 为主。</text>
+  <text x="80" y="320" fill="#000" font-size="10" font-family="Consolas,monospace">render_template(...) — Jinja2 渲染 HTML</text>
+
+  <line x1="460" y1="346" x2="460" y2="368" stroke="#000" stroke-width="2" marker-end="url(#ah)"/>
+
+  <rect x="60" y="368" width="800" height="148" rx="10" fill="none" stroke="#000" stroke-width="2"/>
+  <text x="80" y="398" fill="#000" font-size="15" font-weight="bold" font-family="Microsoft YaHei,sans-serif">3. 业务逻辑层</text>
+  <text x="80" y="422" fill="#000" font-size="12" font-family="Microsoft YaHei,sans-serif">由 app.py 中 Flask 路由与辅助函数组成：处理请求参数、会话与权限（如 role_required）、</text>
+  <text x="80" y="442" fill="#000" font-size="12" font-family="Microsoft YaHei,sans-serif">CSV/XLSX 解析与校验、sqlite3 查询与写入、导出文件流（send_file / Response）、页面渲染与 JSON（jsonify）。</text>
+  <text x="80" y="466" fill="#000" font-size="11" font-family="Microsoft YaHei,sans-serif">文献同步、LLM 流式应答等可由路由调用同目录模块（如 literature_sync.py、literature_llm.py）。</text>
+  <text x="80" y="490" fill="#000" font-size="10" font-family="Consolas,monospace">DB_PATH = BASE_DIR / &quot;ubox.db&quot;</text>
+
+  <line x1="460" y1="516" x2="460" y2="538" stroke="#000" stroke-width="2" marker-end="url(#ah)"/>
+
+  <rect x="60" y="538" width="800" height="118" rx="10" fill="none" stroke="#000" stroke-width="2"/>
+  <text x="80" y="568" fill="#000" font-size="15" font-weight="bold" font-family="Microsoft YaHei,sans-serif">4. 数据存储层</text>
+  <text x="80" y="592" fill="#000" font-size="12" font-family="Microsoft YaHei,sans-serif">使用 SQLite 数据库 ubox.db（与 app.py 同目录）保存植物 U-box 基因信息、用户与权限、审计日志、分析任务等表数据。</text>
+  <text x="80" y="616" fill="#000" font-size="11" font-family="Microsoft YaHei,sans-serif">文献相关表与 FTS5 全文索引由初始化与同步逻辑维护；工作台表达矩阵可由 static/data/ 下 JSON 与前端 LocalStorage 配合。</text>
+  <text x="80" y="640" fill="#000" font-size="10" font-family="Consolas,monospace">conn = sqlite3.connect(DB_PATH, ...)</text>
+
+  <text x="460" y="708" text-anchor="middle" fill="#666666" font-size="10" font-family="Microsoft YaHei,sans-serif">自上而下：浏览器请求 → 模板与样式呈现 → Flask 处理 → 读写 ubox.db</text>
+</svg>

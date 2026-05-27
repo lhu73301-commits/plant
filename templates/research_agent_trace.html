@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Agent 推理轨迹 · 植物 U-box{% endblock %}
+{% block content %}
+<div class="lit-trace-wrap">
+    <h1 class="lit-trace-title">动态科研 Agent · 推理轨迹</h1>
+    <p class="lit-trace-lead">展示最近一次在「文献问答」页以 <strong>动态 Agent（agent_react）</strong> 模式运行后，服务端保存在会话中的规划器输出、工具执行草稿本与证据门控摘要。刷新页面或在新浏览器中打开时若为空，请先完成一轮动态 Agent 问答。</p>
+    {% if trace %}
+    <pre class="lit-trace-pre" id="lit-trace-json">{{ trace | tojson(indent=2) }}</pre>
+    <p class="lit-trace-actions"><a class="lit-rag-btn-outline" href="{{ url_for('literature_qa') }}">返回文献问答</a></p>
+    {% else %}
+    <p class="lit-trace-empty">当前会话中尚无轨迹。请在 <a href="{{ url_for('literature_qa') }}">文献问答</a> 选择「动态 Agent」模式提交一次查询（流式或非流式均可）。</p>
+    {% endif %}
+</div>
+{% endblock %}

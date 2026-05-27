@@ -1,0 +1,510 @@
+{% extends "base.html" %}
+{% block title %}BLAST/InterPro/AlphaFold 接口预留{% endblock %}
+{% block content %}
+{% set job_status_zh = {'queued': '排队中', 'running': '运行中', 'completed': '已完成', 'failed': '失败'} %}
+<section class="section section-compact intro-hero">
+    <p><a href="{{ url_for('index') }}">返回首页</a></p>
+    <div class="detail-title-row">
+        <h1>科研分析工作台</h1>
+        <span class="detail-badge">BLAST · InterPro · AlphaFold</span>
+    </div>
+    <p class="note">面向 U-box 家族研究的统一分析入口，支持序列比对、功能域注释与结构预测，形成从“序列发现”到“结构解释”的完整科研工作流。</p>
+</section>
+
+{% if request.args.get('msg') %}
+    <p class="flash">{{ request.args.get('msg') }}</p>
+{% endif %}
+
+<section class="section intro-hero topic-banner">
+    <div class="detail-hero-main">
+        <div class="detail-title-row">
+            <span class="detail-badge">结构预测</span>
+            <span class="detail-badge detail-badge-soft">AlphaFold</span>
+        </div>
+        <h1>AlphaFold 任务中心</h1>
+        <p>面向 U-box 蛋白的结构预测入口，支持 gene_id 与 protein_sequence 两种输入形式，并提供任务状态、摘要结果与参数展示。</p>
+        <div class="entry-inline-links">
+            <span class="chip">结构预测</span>
+            <span class="chip">任务队列</span>
+            <span class="chip">参数预设</span>
+            <span class="chip">结果摘要</span>
+        </div>
+        <div class="topic-subnav topic-subnav-inline" aria-label="页面目录">
+            <a href="#workbench-overview">概览</a>
+            <a href="#workbench-modules">模块</a>
+            <a href="#alphafold-overview">说明</a>
+            <a href="#alphafold-history">最新结果</a>
+            {% if can_edit %}<a href="#alphafold-submit">提交任务</a>{% endif %}
+            <a href="#alphafold-list">任务列表</a>
+        </div>
+    </div>
+    <div class="detail-mini topic-highlight-card">
+        <span>工作台概况</span>
+        <div class="mini-metrics" style="margin-top: 12px;">
+            <div>
+                <strong>{{ af_stats['total'] or 0 }}</strong>
+                <span>总任务</span>
+            </div>
+            <div>
+                <strong>{{ af_stats['completed'] or 0 }}</strong>
+                <span>已完成</span>
+            </div>
+            <div>
+                <strong>{{ af_stats['running'] or 0 }}</strong>
+                <span>运行中</span>
+            </div>
+        </div>
+        <div class="mini-metrics">
+            <div>
+                <strong>{{ af_stats['queued'] or 0 }}</strong>
+                <span>排队中</span>
+            </div>
+            <div>
+                <strong>{{ af_jobs|length }}</strong>
+                <span>最近展示</span>
+            </div>
+            <div>
+                <strong>自动</strong>
+                <span>模板模式</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="workbench-overview">
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">科研工作流概览</h2>
+            <p class="note">分析工作台不是单一任务入口，而是围绕序列、结构与功能解释构建的统一科研流程。</p>
+        </div>
+    </div>
+    <div class="detail-grid">
+        <article class="detail-item detail-item-wide">
+            <span>工作台定位</span>
+            <strong>该模块用于整合 BLAST 序列比对、InterPro 功能域注释和 AlphaFold 结构预测三类分析能力，帮助研究者从候选基因发现、保守结构分析到结构解释建立完整研究闭环。</strong>
+        </article>
+        <article class="detail-item">
+            <span>科研价值</span>
+            <strong>可支持候选 U-box 基因快速筛查、结构域保守性判断与潜在功能位点识别，为后续实验设计提供依据。</strong>
+        </article>
+        <article class="detail-item">
+            <span>结果解读</span>
+            <strong>结果卡片将展示模型、模板模式、链模式、序列长度与 pLDDT 估计值，便于用户快速判断结构预测质量。</strong>
+        </article>
+    </div>
+    <div class="af-downloads">
+        <a href="#alphafold-submit">提交新任务</a>
+        <a href="{{ url_for('integrations') }}?status=completed&tool=alphafold">只看已完成</a>
+        <a href="{{ url_for('integrations') }}?status=running&tool=alphafold">只看运行中</a>
+        <a href="{{ url_for('integrations') }}?sort_by=created_at&sort_dir=desc">按最新排序</a>
+    </div>
+</section>
+
+<section class="section" id="workbench-locus">
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">基因轨道位点</h2>
+            <p class="note">用于展示候选基因在染色体上的位置、结构域分布与功能注释，便于开展位点比较和区域分析。</p>
+        </div>
+    </div>
+    <div class="locus-panel">
+        <svg viewBox="0 0 980 240" role="img" aria-label="基因轨道位点示意图" class="locus-track-svg">
+            <defs>
+                <linearGradient id="locusBg" x1="0" x2="1" y1="0" y2="1">
+                    <stop offset="0%" stop-color="#ffffff"/>
+                    <stop offset="100%" stop-color="#ffffff"/>
+                </linearGradient>
+                <marker id="locusArrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+                    <path d="M0,0 L10,5 L0,10 z" fill="#854d0e"/>
+                </marker>
+            </defs>
+            <rect x="12" y="16" width="956" height="208" rx="20" fill="url(#locusBg)" stroke="#e2e8f0"/>
+            <text x="56" y="50" fill="#334155" font-size="15" font-weight="700">Chr 3</text>
+            <line x1="120" y1="114" x2="880" y2="114" stroke="#94a3b8" stroke-width="6" stroke-linecap="round"/>
+            <g fill="#64748b" font-size="11">
+                <text x="120" y="135" text-anchor="middle">0</text>
+                <text x="310" y="135" text-anchor="middle">25%</text>
+                <text x="500" y="135" text-anchor="middle">50%</text>
+                <text x="690" y="135" text-anchor="middle">75%</text>
+                <text x="880" y="135" text-anchor="middle">100%</text>
+            </g>
+            <g>
+                <path d="M154 114 L222 114" stroke="#fde047" stroke-width="12" stroke-linecap="round" marker-end="url(#locusArrow)"/>
+                <path d="M266 114 L358 114" stroke="#facc15" stroke-width="12" stroke-linecap="round" marker-end="url(#locusArrow)"/>
+                <path d="M424 114 L498 114" stroke="#eab308" stroke-width="12" stroke-linecap="round" marker-end="url(#locusArrow)"/>
+                <path d="M596 114 L688 114" stroke="#fbbf24" stroke-width="12" stroke-linecap="round" marker-end="url(#locusArrow)"/>
+                <path d="M740 114 L814 114" stroke="#ca8a04" stroke-width="12" stroke-linecap="round" marker-end="url(#locusArrow)"/>
+                <circle cx="188" cy="114" r="6" fill="#ffffff" stroke="#a16207" stroke-width="1.5" opacity="0.98"/>
+                <circle cx="312" cy="114" r="6" fill="#ffffff" stroke="#a16207" stroke-width="1.5" opacity="0.98"/>
+                <circle cx="462" cy="114" r="6" fill="#ffffff" stroke="#a16207" stroke-width="1.5" opacity="0.98"/>
+                <circle cx="644" cy="114" r="6" fill="#ffffff" stroke="#a16207" stroke-width="1.5" opacity="0.98"/>
+                <circle cx="777" cy="114" r="6" fill="#ffffff" stroke="#a16207" stroke-width="1.5" opacity="0.98"/>
+            </g>
+            <g fill="#475569" font-size="12" font-weight="700">
+                <text x="188" y="152" text-anchor="middle">PUB1</text>
+                <text x="312" y="152" text-anchor="middle">PUB2</text>
+                <text x="462" y="152" text-anchor="middle">PUB3</text>
+                <text x="644" y="152" text-anchor="middle">PUB4</text>
+                <text x="777" y="152" text-anchor="middle">PUB5</text>
+            </g>
+            <text x="490" y="188" text-anchor="middle" fill="#64748b" font-size="13">带方向箭头的轨道有助于判断基因长度、分布位置与结构方向</text>
+        </svg>
+        <div class="locus-legend">
+            <span><i class="legend-dot legend-yellow-1"></i> 结构域注释</span>
+            <span><i class="legend-dot legend-yellow-2"></i> 候选 U-box</span>
+            <span><i class="legend-dot legend-yellow-3"></i> 保守位点</span>
+            <span><i class="legend-dot legend-yellow-4"></i> 功能分化</span>
+        </div>
+        <div class="locus-summary">
+            <h3>可交互位点提示</h3>
+            <p>下方位点将根据数据库中的候选基因自动生成，并可进一步跳转到对应的基因详情页；此处展示的示意轨道用于帮助用户理解家族成员在染色体上的分布规律。</p>
+        </div>
+        <div class="locus-links">
+            {% for gene in locus_genes %}
+                <a class="locus-link" href="{{ url_for('gene_detail', gene_pk=gene['id']) }}">
+                    <strong>{{ gene['gene_id'] }}</strong>
+                    <span>{{ gene['chromosome'] or '-' }} · {{ gene['start_pos'] or '-' }} - {{ gene['end_pos'] or '-' }} · {{ gene['strand'] or '?' }}</span>
+                </a>
+            {% else %}
+                <div class="detail-mini">暂无可展示的基因位点</div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="section" id="workbench-modules">
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">模块构成</h2>
+            <p class="note">三个模块分别对应序列同源性分析、结构域注释与三维结构预测。</p>
+        </div>
+    </div>
+    <div class="home-figure-grid">
+        <article class="home-figure-card">
+            <span class="home-figure-caption">BLAST 序列比对</span>
+            <p>用于快速发现同源序列、定位保守区域、构建候选家族成员集合。</p>
+        </article>
+        <article class="home-figure-card">
+            <span class="home-figure-caption">InterPro 功能域注释</span>
+            <p>用于识别蛋白结构域组成、保守位点与功能家族归属，辅助功能预测。</p>
+        </article>
+        <article class="home-figure-card">
+            <span class="home-figure-caption">AlphaFold 结构预测</span>
+            <p>用于解析蛋白三维构象，帮助理解底物识别、构象稳定性与潜在活性区域。</p>
+        </article>
+    </div>
+</section>
+
+<section class="section" id="alphafold-overview">
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">AlphaFold 结构预测说明</h2>
+            <p class="note">提交任务后生成本地摘要；若解析到 UniProt，结构报告页可交互查看 AlphaFold DB 三维结构。</p>
+        </div>
+    </div>
+    <div class="af-workflow-steps" role="list">
+        <article class="af-workflow-step" role="listitem">
+            <span class="af-step-num">1</span>
+            <div>
+                <strong>提交输入</strong>
+                <p>gene_id（如 PUB13、AT3G46510）或蛋白序列；可在 params 中指定 <code>uniprot_id</code> 以加载 AFDB 结构。</p>
+            </div>
+        </article>
+        <article class="af-workflow-step" role="listitem">
+            <span class="af-step-num">2</span>
+            <div>
+                <strong>任务队列</strong>
+                <p>任务经排队 → 运行 → 完成；列表页自动刷新未完成任务状态。</p>
+            </div>
+        </article>
+        <article class="af-workflow-step" role="listitem">
+            <span class="af-step-num">3</span>
+            <div>
+                <strong>结构报告</strong>
+                <p>查看 pLDDT、参数与 3D 结构（3Dmol.js）；支持 JSON / CSV 导出。</p>
+            </div>
+        </article>
+    </div>
+    <div class="af-preset-genes" aria-label="常用基因示例">
+        <span class="af-preset-label">常用示例（点击填入表单）：</span>
+        <button type="button" class="af-preset-chip" data-gene="PUB13" data-uniprot="Q9LUJ7">PUB13 · Q9LUJ7</button>
+        <button type="button" class="af-preset-chip" data-gene="PUB22" data-uniprot="Q8L7E9">PUB22 · Q8L7E9</button>
+        <button type="button" class="af-preset-chip" data-gene="PUB1" data-uniprot="Q9C5C1">PUB1 · Q9C5C1</button>
+        <button type="button" class="af-preset-chip" data-gene="AT3G46510" data-uniprot="Q9LUJ7">AT3G46510</button>
+        <button type="button" class="af-preset-chip" data-gene="UBE4_ARATH" data-uniprot="Q9C5C1">UBE4_ARATH</button>
+    </div>
+</section>
+
+<section class="section" id="alphafold-history">
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">最新结构结果</h2>
+            <p class="note">展示最近 6 条 AlphaFold 任务，便于快速查看结构预测状态。</p>
+        </div>
+    </div>
+    <div class="af-job-cards">
+        {% for job in af_jobs %}
+            {% set summary = af_highlights[loop.index0] if af_highlights|length > loop.index0 else None %}
+            {% set plddt = summary['predicted_plddt'] if summary else 0 %}
+            {% set st = job['status'] %}
+            <article class="af-job-card" data-status="{{ st }}">
+                <header class="af-job-card-head">
+                    <div>
+                        <span class="af-job-id">#{{ job['id'] }}</span>
+                        <span class="af-status-pill af-status-{{ st }}">{{ job_status_zh.get(st, st) }}</span>
+                    </div>
+                    {% if summary %}
+                    <span class="af-plddt-badge {% if plddt >= 90 %}af-plddt-high{% elif plddt >= 70 %}af-plddt-mid{% else %}af-plddt-low{% endif %}">pLDDT≈{{ plddt }}</span>
+                    {% endif %}
+                </header>
+                <p class="af-job-input" title="{{ job['input_value'] }}">
+                    <span class="af-input-type">{{ job['input_type'] }}</span>
+                    {{ job['input_value'][:72] }}{% if job['input_value']|length > 72 %}…{% endif %}
+                </p>
+                {% if summary %}
+                <div class="af-result-metrics">
+                    <span>{{ summary['model'] }}</span>
+                    <span>长度 {{ summary['sequence_length'] }}</span>
+                    <span>{{ summary['template_mode'] }}</span>
+                </div>
+                {% endif %}
+                <p class="note af-result-text">{{ job['result_text'] or '任务尚未生成结果' }}</p>
+                <footer class="af-job-card-foot">
+                    <a class="af-btn-primary" href="{{ url_for('alphafold_report', job_id=job['id']) }}">结构报告</a>
+                    <a href="{{ url_for('alphafold_report_json', job_id=job['id']) }}" target="_blank" rel="noopener">JSON</a>
+                    <a href="{{ url_for('alphafold_report_csv', job_id=job['id']) }}">CSV</a>
+                </footer>
+            </article>
+        {% else %}
+            <div class="af-empty-state">
+                <strong>暂无 AlphaFold 预测结果</strong>
+                <p class="note">提交首个任务后，将在此展示最近 6 条任务的摘要与 pLDDT。</p>
+                {% if can_edit %}<a class="af-btn-primary" href="#alphafold-submit">去提交任务</a>{% endif %}
+            </div>
+        {% endfor %}
+    </div>
+</section>
+
+{% if can_edit %}
+    <section class="section section-compact" id="alphafold-submit">
+        <div class="section-head">
+            <div>
+                <h2 class="section-title">提交 AlphaFold 任务</h2>
+                <p class="note">填写基因 ID 或蛋白序列；建议同时指定 <code>uniprot_id</code> 以便报告页加载三维结构。</p>
+            </div>
+        </div>
+        <form class="af-submit-panel alphafold-form" method="post" action="{{ url_for('submit_integration_job') }}" id="af-submit-form">
+            <input type="hidden" name="tool" value="alphafold">
+            <div class="af-form-grid">
+                <div class="af-form-main">
+                    <div class="af-input-mode" role="group" aria-label="输入类型">
+                        <label class="af-mode-option">
+                            <input type="radio" name="input_type" value="gene_id" checked>
+                            <span>基因 ID</span>
+                        </label>
+                        <label class="af-mode-option">
+                            <input type="radio" name="input_type" value="protein_sequence">
+                            <span>蛋白序列</span>
+                        </label>
+                    </div>
+                    <label class="af-field-label" for="af-input-value">输入值 <span class="af-required">*</span></label>
+                    <input type="text" id="af-input-value" name="input_value" required placeholder="例如 PUB13 或 MSTNPKPQRIT…">
+                    <label class="af-field-label" for="af-fasta">FASTA（可选，将覆盖上方输入）</label>
+                    <textarea id="af-fasta" name="fasta_text" rows="4" placeholder=">PUB13&#10;MSTNPKPQRIT…"></textarea>
+                </div>
+                <aside class="af-form-side">
+                    <label class="af-field-label" for="af-params">params（JSON，可选）</label>
+                    <textarea id="af-params" name="params" rows="8">{"model":"AlphaFold3","confidence":"high","uniprot_id":"Q9LUJ7","species":"Arabidopsis thaliana"}</textarea>
+                    <div class="af-params-presets">
+                        <span class="af-preset-label">参数预设：</span>
+                        <button type="button" class="af-preset-chip" data-params-preset="default">默认</button>
+                        <button type="button" class="af-preset-chip" data-params-preset="pub13">PUB13</button>
+                        <button type="button" class="af-preset-chip" data-params-preset="pub22">PUB22</button>
+                    </div>
+                    <p class="note af-form-hint"><code>uniprot_id</code> 支持标准 accession（Q9LUJ7）或旧式 ID（UBE4_ARATH）；<code>species</code> 用于 gene_id 解析。</p>
+                    <button type="submit" class="af-btn-submit">提交预测任务</button>
+                </aside>
+            </div>
+        </form>
+    </section>
+{% else %}
+    <p class="note af-readonly-hint">当前角色仅可查看任务状态，无法提交任务。</p>
+{% endif %}
+
+<details class="af-api-details section-compact">
+    <summary>开发者接口说明</summary>
+    <ul class="af-api-list">
+        <li>任务状态：<code>/api/jobs/&lt;job_id&gt;</code></li>
+        <li>结构报告：<code>/integrations/alphafold/&lt;job_id&gt;/report</code></li>
+        <li>导出：<code>…/report.json</code> · <code>…/report.csv</code> · <code>…/structure.pdb</code></li>
+    </ul>
+</details>
+
+<section class="section" id="alphafold-list">
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">任务列表</h2>
+            <p class="note">最近 50 条任务记录，支持按状态、工具、关键词和排序方式筛选。</p>
+        </div>
+    </div>
+    <form class="search alphafold-search" method="get" action="{{ url_for('integrations') }}">
+        <input type="text" name="q" value="{{ q }}" placeholder="搜索输入值、提交者或结果摘要">
+        <select name="tool">
+            <option value="" {% if not tool_filter %}selected{% endif %}>全部工具</option>
+            <option value="alphafold" {% if tool_filter == 'alphafold' %}selected{% endif %}>AlphaFold</option>
+            <option value="blast" {% if tool_filter == 'blast' %}selected{% endif %}>BLAST</option>
+            <option value="interpro" {% if tool_filter == 'interpro' %}selected{% endif %}>InterPro</option>
+        </select>
+        <select name="status">
+            <option value="" {% if not status_filter %}selected{% endif %}>全部状态</option>
+            <option value="queued" {% if status_filter == 'queued' %}selected{% endif %}>排队中</option>
+            <option value="running" {% if status_filter == 'running' %}selected{% endif %}>运行中</option>
+            <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>已完成</option>
+            <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>失败</option>
+        </select>
+        <select name="sort_by">
+            <option value="created_at" {% if sort_by == 'created_at' %}selected{% endif %}>按创建时间</option>
+            <option value="finished_at" {% if sort_by == 'finished_at' %}selected{% endif %}>按完成时间</option>
+            <option value="status" {% if sort_by == 'status' %}selected{% endif %}>按状态</option>
+            <option value="tool" {% if sort_by == 'tool' %}selected{% endif %}>按工具</option>
+            <option value="input_value" {% if sort_by == 'input_value' %}selected{% endif %}>按输入值</option>
+        </select>
+        <select name="sort_dir">
+            <option value="desc" {% if sort_dir == 'desc' %}selected{% endif %}>降序</option>
+            <option value="asc" {% if sort_dir == 'asc' %}selected{% endif %}>升序</option>
+        </select>
+        <button type="submit">筛选</button>
+    </form>
+    <div class="af-downloads">
+        <a href="{{ url_for('integrations') }}">清除筛选</a>
+        <a href="#alphafold-submit">提交 AlphaFold</a>
+    </div>
+    <p class="note">共 {{ total_jobs }} 条记录，第 {{ page }} / {{ total_pages }} 页。</p>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>ID</th><th>工具</th><th>输入</th><th>状态</th><th>提交者</th><th>创建时间</th><th>完成时间</th><th>操作</th></tr></thead>
+            <tbody>
+            {% for j in jobs %}
+                <tr data-job-id="{{ j['id'] }}">
+                    <td>{{ j['id'] }}</td>
+                    <td>{{ j['tool'] }}</td>
+                    <td>{{ j['input_type'] }}: {{ j['input_value'][:80] }}{% if j['input_value']|length > 80 %}…{% endif %}</td>
+                    <td class="job-status" data-status="{{ j['status'] }}"><span class="af-status-pill af-status-{{ j['status'] }}">{{ job_status_zh.get(j['status'], j['status']) }}</span></td>
+                    <td>{{ j['created_by'] }}</td>
+                    <td>{{ j['created_at'] }}</td>
+                    <td class="job-finished">{{ j['finished_at'] or '-' }}</td>
+                    <td class="af-job-actions">
+                        {% if j['tool'] == 'alphafold' %}
+                            <a href="{{ url_for('alphafold_report', job_id=j['id']) }}">结构报告</a>
+                            <a href="{{ url_for('api_job_status', job_id=j['id']) }}" target="_blank" rel="noopener">JSON</a>
+                        {% else %}
+                            <span class="note">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="af-downloads" style="margin-top:12px;">
+        {% if page > 1 %}
+            <a href="{{ url_for('integrations', q=q, tool=tool_filter, status=status_filter, sort_by=sort_by, sort_dir=sort_dir, page=page-1) }}">上一页</a>
+        {% endif %}
+        {% if page < total_pages %}
+            <a href="{{ url_for('integrations', q=q, tool=tool_filter, status=status_filter, sort_by=sort_by, sort_dir=sort_dir, page=page+1) }}">下一页</a>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
+{% block extra_script %}
+<script>
+    (function () {
+        const PARAM_PRESETS = {
+            default: { model: "AlphaFold3", confidence: "high", uniprot_id: "Q9LUJ7", species: "Arabidopsis thaliana" },
+            pub13: { model: "AlphaFold3", confidence: "high", uniprot_id: "Q9LUJ7", species: "Arabidopsis thaliana" },
+            pub22: { model: "AlphaFold3", confidence: "high", uniprot_id: "Q8L7E9", species: "Arabidopsis thaliana" },
+        };
+        const form = document.getElementById("af-submit-form");
+        const inputVal = document.getElementById("af-input-value");
+        const paramsTa = document.getElementById("af-params");
+
+        function setParams(obj) {
+            if (paramsTa) paramsTa.value = JSON.stringify(obj, null, 2);
+        }
+        function setGene(gene, uniprot) {
+            if (!form || !inputVal) return;
+            const geneRadio = form.querySelector('input[name="input_type"][value="gene_id"]');
+            if (geneRadio) geneRadio.checked = true;
+            inputVal.value = gene;
+            if (uniprot) setParams({ ...PARAM_PRESETS.default, uniprot_id: uniprot });
+        }
+
+        document.querySelectorAll(".af-preset-chip[data-gene]").forEach((btn) => {
+            btn.addEventListener("click", () => setGene(btn.dataset.gene, btn.dataset.uniprot || ""));
+        });
+        document.querySelectorAll(".af-preset-chip[data-params-preset]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const key = btn.dataset.paramsPreset;
+                if (PARAM_PRESETS[key]) setParams(PARAM_PRESETS[key]);
+            });
+        });
+
+        const JOB_STATUS_ZH = { queued: "排队中", running: "运行中", completed: "已完成", failed: "失败" };
+        function jobStatusLabel(code) {
+            const c = (code || "").trim();
+            return JOB_STATUS_ZH[c] || c || "-";
+        }
+        function jobStatusCode(cell) {
+            return cell ? (cell.getAttribute("data-status") || "").trim() : "";
+        }
+
+        async function updateRow(row) {
+            const id = row.getAttribute("data-job-id");
+            if (!id) return;
+            const statusCell = row.querySelector(".job-status");
+            if (!statusCell) return;
+            if (jobStatusCode(statusCell) === "completed") return;
+            try {
+                const res = await fetch(`/api/jobs/${id}`);
+                if (!res.ok) return;
+                const data = await res.json();
+                const code = data.status || "";
+                statusCell.setAttribute("data-status", code);
+                statusCell.innerHTML = '<span class="af-status-pill af-status-' + code + '">' + jobStatusLabel(code) + "</span>";
+                const done = row.querySelector(".job-finished");
+                if (done) done.textContent = data.finished_at || "-";
+                row.classList.toggle("job-running", code === "running");
+            } catch {
+                // ignore transient polling errors
+            }
+        }
+
+        let timer = null;
+        let intervalMs = 5000;
+
+        async function poll() {
+            const rows = Array.from(document.querySelectorAll("tr[data-job-id]"));
+            await Promise.all(rows.map(updateRow));
+            const hasRunning = rows.some((r) => {
+                const s = r.querySelector(".job-status");
+                const t = jobStatusCode(s);
+                return t !== "completed" && t !== "failed";
+            });
+            intervalMs = hasRunning ? 5000 : 15000;
+            scheduleNext();
+        }
+
+        function scheduleNext() {
+            if (timer) clearTimeout(timer);
+            if (document.hidden) {
+                timer = setTimeout(scheduleNext, 10000);
+                return;
+            }
+            timer = setTimeout(poll, intervalMs);
+        }
+
+        poll();
+        document.addEventListener("visibilitychange", scheduleNext);
+    })();
+</script>
+{% endblock %}

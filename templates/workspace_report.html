@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}科研报告 · 工作台{% endblock %}
+{% block container_class %} sci-workspace{% endblock %}
+{% block content %}
+<div class="sci-hero">
+    <h1 class="sci-hero-title">结构化科研报告生成</h1>
+    <p class="sci-hero-lead">输入研究主题后，系统将执行文献检索与 Agent 工具链，并尝试生成包含引言、文献综述、功能注释等章节的 Markdown 报告。支持导出 MD / HTML（打印为 PDF）/ Word（需 python-docx）。</p>
+</div>
+
+<div class="sci-card sci-card-wide">
+    <form id="rp-form" class="sci-form">
+        <label>研究主题 *<textarea id="rp-theme" rows="3" required placeholder="例如：水稻干旱相关 PUB 泛素连接酶——机制与候选基因"></textarea></label>
+        <div class="sci-form-row">
+            <label>起始年份<input type="number" id="rp-ymin" placeholder="2015"></label>
+            <label>结束年份<input type="number" id="rp-ymax" placeholder="2025"></label>
+            <label>文献主题过滤<input type="text" id="rp-topic" placeholder="drought"></label>
+        </div>
+        <label>归属项目（保存报告草稿用，可选）
+            <select id="rp-project">
+                <option value="">— 不保存 —</option>
+                {% for p in projects %}
+                <option value="{{ p.id }}">{{ p.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button type="submit" class="sci-btn sci-btn-primary">生成报告</button>
+        <span id="rp-msg" class="sci-inline-msg" role="status"></span>
+    </form>
+</div>
+
+<div id="rp-out-wrap" class="sci-card sci-card-wide" hidden>
+    <h2 class="sci-card-title">预览</h2>
+    <div class="sci-export-bar">
+        <a id="rp-dl-md" class="sci-btn sci-btn-outline" href="#">下载 Markdown</a>
+        <a id="rp-dl-html" class="sci-btn sci-btn-outline" href="#">下载 HTML</a>
+        <a id="rp-dl-docx" class="sci-btn sci-btn-outline" href="#">下载 Word</a>
+        <button type="button" id="rp-save-art" class="sci-btn sci-btn-primary">保存到所选项目</button>
+    </div>
+    <pre id="rp-preview" class="sci-pre"></pre>
+</div>
+
+<p class="sci-muted"><a href="{{ url_for('research_workspace_home') }}">← 返回工作台</a></p>
+
+<script>
+(function () {
+    var form = document.getElementById("rp-form");
+    var msg = document.getElementById("rp-msg");
+    var out = document.getElementById("rp-out-wrap");
+    var prev = document.getElementById("rp-preview");
+    form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        msg.textContent = "生成中（可能较慢）…";
+        out.hidden = true;
+        fetch("{{ url_for('api_research_report_generate') }}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+                theme: document.getElementById("rp-theme").value.trim(),
+                year_min: document.getElementById("rp-ymin").value || null,
+                year_max: document.getElementById("rp-ymax").value || null,
+                topic: document.getElementById("rp-topic").value.trim()
+            })
+        }).then(function (r) { return r.json(); }).then(function (j) {
+            if (!j.ok && !j.markdown) throw new Error(j.error || "生成失败");
+            prev.textContent = j.markdown || "";
+            out.hidden = false;
+            msg.textContent = j.ok ? "完成。" : "已生成（检索可能偏弱，请见报告内说明）。";
+            var base = "{{ url_for('api_research_report_export') }}";
+            document.getElementById("rp-dl-md").href = base + "?fmt=md";
+            document.getElementById("rp-dl-html").href = base + "?fmt=html";
+            document.getElementById("rp-dl-docx").href = base + "?fmt=docx";
+        }).catch(function (e) { msg.textContent = e.message || "错误"; });
+    });
+    document.getElementById("rp-save-art").addEventListener("click", function () {
+        var pid = document.getElementById("rp-project").value;
+        if (!pid) { alert("请选择项目"); return; }
+        var md = document.getElementById("rp-preview").textContent || "";
+        if (!md.trim()) { alert("请先生成"); return; }
+        fetch("{{ url_for('api_workspace_artifact_add') }}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+                project_id: pid,
+                kind: "report",
+                title: "科研报告：" + (document.getElementById("rp-theme").value.slice(0, 80)),
+                summary: "auto-saved from report wizard",
+                payload: { markdown: md }
+            })
+        }).then(function (r) { return r.json(); }).then(function (j) {
+            if (!j.ok) throw new Error(j.error || "保存失败");
+            alert("已保存到项目");
+        }).catch(function (e) { alert(e.message); });
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}统计图 - 植物 U-box 蛋白综合信息数据库{% endblock %}
+{% block extra_head %}<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>{% endblock %}
+{% block content %}
+        <header class="section section-compact">
+            <p><a href="{{ url_for('index') }}">返回检索页</a></p>
+            <h1>统计图</h1>
+            <p class="note">统计生成时间（UTC）：{{ generated_at }}</p>
+            <p class="note">统计方法：{{ method_note }}</p>
+            <div class="form-actions">
+                <a class="btn-link" href="{{ url_for('export_stats_csv') }}">导出统计 CSV</a>
+                <a class="btn-link" href="{{ url_for('export_stats_json') }}">导出统计 JSON</a>
+            </div>
+        </header>
+
+        <section class="kpi-grid">
+            <article class="kpi-card">
+                <p class="kpi-label">高质量记录</p>
+                <p class="kpi-value">{{ quality['high_quality'] }}</p>
+            </article>
+            <article class="kpi-card">
+                <p class="kpi-label">待复核记录</p>
+                <p class="kpi-value">{{ quality['review_needed'] }}</p>
+            </article>
+            <article class="kpi-card">
+                <p class="kpi-label">染色体覆盖率</p>
+                <p class="kpi-value">{{ quality['coverage']['chromosome'] }}%</p>
+            </article>
+        </section>
+
+        <div class="charts section">
+            <div>
+                <h3>按物种统计</h3>
+                <canvas id="speciesChart"></canvas>
+            </div>
+            <div>
+                <h3>按染色体统计（Top20）</h3>
+                <canvas id="chromChart"></canvas>
+            </div>
+        </div>
+
+        <section class="section">
+            <h2 class="section-title">质量控制面板（缺失率）</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>字段</th>
+                            <th>覆盖率(%)</th>
+                            <th>缺失率(%)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>染色体</td>
+                            <td>{{ quality['coverage']['chromosome'] }}</td>
+                            <td>{{ quality['missing_rate']['chromosome'] }}</td>
+                        </tr>
+                        <tr>
+                            <td>功能描述</td>
+                            <td>{{ quality['coverage']['description'] }}</td>
+                            <td>{{ quality['missing_rate']['description'] }}</td>
+                        </tr>
+                        <tr>
+                            <td>转录本名称</td>
+                            <td>{{ quality['coverage']['transcript_name'] }}</td>
+                            <td>{{ quality['missing_rate']['transcript_name'] }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+{% endblock %}
+{% block extra_script %}
+    <script>
+        const speciesLabels = [{% for r in species_rows %}"{{ r['species'] }}"{% if not loop.last %}, {% endif %}{% endfor %}];
+        const speciesData = [{% for r in species_rows %}{{ r['n'] }}{% if not loop.last %}, {% endif %}{% endfor %}];
+        const chromLabels = [{% for r in chrom_rows %}"{{ r['chromosome'] }}"{% if not loop.last %}, {% endif %}{% endfor %}];
+        const chromData = [{% for r in chrom_rows %}{{ r['n'] }}{% if not loop.last %}, {% endif %}{% endfor %}];
+        let speciesChart;
+        let chromChart;
+
+        function renderStatsCharts() {
+            const palette = getAccentPalette();
+            if (speciesChart) speciesChart.destroy();
+            if (chromChart) chromChart.destroy();
+
+            speciesChart = new Chart(document.getElementById("speciesChart"), {
+                type: "bar",
+                data: {
+                    labels: speciesLabels,
+                    datasets: [{
+                        label: "基因数",
+                        data: speciesData,
+                        backgroundColor: speciesLabels.map((_, i) => palette[i % palette.length]),
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    animation: { duration: 900, easing: "easeOutQuart" },
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            chromChart = new Chart(document.getElementById("chromChart"), {
+                type: "bar",
+                data: {
+                    labels: chromLabels,
+                    datasets: [{
+                        label: "基因数",
+                        data: chromData,
+                        backgroundColor: chromLabels.map((_, i) => palette[(i + 2) % palette.length]),
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    animation: { duration: 900, easing: "easeOutQuart" },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        renderStatsCharts();
+        document.addEventListener("theme-changed", renderStatsCharts);
+    </script>
+{% endblock %}

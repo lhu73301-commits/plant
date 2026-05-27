@@ -1,0 +1,32 @@
+<form class="search" method="get" action="{{ url_for('index') }}">
+    <input type="text" name="gene" placeholder="基因 ID / 名称（可选）" value="{{ gene }}">
+    <input type="text" name="keyword" placeholder="描述关键词（可选）" value="{{ keyword }}">
+    <input type="text" name="q" placeholder="综合关键词（与上两项二选一）" value="{{ q }}">
+    <select name="species">
+        <option value="">全部物种</option>
+        {% for sp in species_options %}
+            <option value="{{ sp }}" {% if sp == species %}selected{% endif %}>{{ sp }}</option>
+        {% endfor %}
+    </select>
+    <input type="text" name="chromosome" placeholder="染色体，如 Chr2" value="{{ chromosome }}">
+    <input type="number" name="min_len" placeholder="蛋白长度最小值" value="{{ min_len }}">
+    <input type="number" name="max_len" placeholder="蛋白长度最大值" value="{{ max_len }}">
+    <label><input type="checkbox" name="has_protein_seq" value="1" {% if has_protein_seq == '1' %}checked{% endif %}> 有蛋白序列</label>
+    <label><input type="checkbox" name="has_dna_seq" value="1" {% if has_dna_seq == '1' %}checked{% endif %}> 有DNA序列</label>
+    <select name="sort_by">
+        <option value="species" {% if sort_by == 'species' %}selected{% endif %}>按物种排序</option>
+        <option value="gene_id" {% if sort_by == 'gene_id' %}selected{% endif %}>按Gene ID排序</option>
+        <option value="gene_name" {% if sort_by == 'gene_name' %}selected{% endif %}>按Gene Name排序</option>
+        <option value="chromosome" {% if sort_by == 'chromosome' %}selected{% endif %}>按染色体排序</option>
+        <option value="start_pos" {% if sort_by == 'start_pos' %}selected{% endif %}>按起始位点排序</option>
+        <option value="protein_length" {% if sort_by == 'protein_length' %}selected{% endif %}>按蛋白长度排序</option>
+    </select>
+    <select name="sort_dir">
+        <option value="asc" {% if sort_dir == 'asc' %}selected{% endif %}>升序</option>
+        <option value="desc" {% if sort_dir == 'desc' %}selected{% endif %}>降序</option>
+    </select>
+    <div class="form-actions">
+        <button type="submit">检索</button>
+        <a class="btn-link" href="{{ url_for('index') }}">清空筛选</a>
+    </div>
+</form>

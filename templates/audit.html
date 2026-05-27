@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}审计日志{% endblock %}
+{% block content %}
+        <header class="section section-compact">
+            <p class="form-actions">
+                <a href="{{ url_for('admin_users') }}">返回用户管理</a>
+                <a class="btn-link" href="{{ url_for('index') }}">返回首页</a>
+            </p>
+            <h1>审计日志</h1>
+            <p class="note">仅管理员可访问本页。</p>
+        </header>
+        <section class="section">
+            <div class="section-head">
+                <h2 class="section-title">筛选条件</h2>
+                <a href="{{ url_for('export_audit_csv') }}">导出审计CSV</a>
+            </div>
+            <form class="search" method="get" action="{{ url_for('admin_audit') }}">
+                <input type="text" name="action" placeholder="action 如 upsert" value="{{ action }}">
+                <input type="text" name="actor" placeholder="actor 如 admin" value="{{ actor }}">
+                <input type="text" name="q" placeholder="关键词(entity/details)" value="{{ q }}">
+                <button type="submit">筛选</button>
+            </form>
+        </section>
+        <section class="section">
+            <h2 class="section-title">日志记录</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>时间</th><th>操作</th><th>对象</th><th>ID</th><th>详情</th><th>执行者</th></tr></thead>
+                    <tbody>
+                    {% for l in logs %}
+                        <tr>
+                            <td>{{ l['created_at'] }}</td>
+                            <td>{{ l['action'] }}</td>
+                            <td>{{ l['entity_type'] }}</td>
+                            <td>{{ l['entity_id'] }}</td>
+                            <td>{{ l['details'] }}</td>
+                            <td>{{ l['actor'] }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+{% endblock %}

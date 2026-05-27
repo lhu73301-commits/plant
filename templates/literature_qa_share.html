@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}文献问答分享 - 植物 U-box 蛋白综合信息数据库{% endblock %}
+{% block content %}
+<section class="section intro-hero">
+    <div class="detail-title-row">
+        <h1>分享的文献问答</h1>
+        <span class="detail-badge">分享 · 引用</span>
+    </div>
+    <p class="home-meta">保存于 {{ share.created_at }}{% if share.created_by %} · 由 {{ share.created_by }} 保存{% endif %}</p>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">问题</h2>
+            <p class="note">{{ share.query }}</p>
+        </div>
+    </div>
+    <article class="detail-item detail-item-wide">
+        <span>{% if share.gene %}{{ share.gene }}{% else %}检索结果{% endif %}</span>
+        {% if share.llm_used %}<p class="home-meta" style="margin-top:0.35rem;">本记录由大模型在摘录上改写生成。</p>{% endif %}
+        <div class="literature-answer" style="white-space:pre-wrap;font-weight:600;margin-top:0.5rem;">{{ share.answer }}</div>
+        {% if share.citations %}
+        <div class="af-result-metrics">
+            {% for cite in share.citations %}
+            <span>[{{ cite.idx }}] {{ cite.year }} · {{ cite.title }} · {{ cite.journal }} · {{ cite.label }}</span>
+            {% endfor %}
+        </div>
+        <div class="af-downloads">
+            {% for cite in share.citations %}
+            <span style="display:inline-flex;flex-wrap:wrap;gap:8px;margin-right:12px;">
+                {% if cite.pmid %}<a href="{{ cite.pubmed_url or ('https://pubmed.ncbi.nlm.nih.gov/' + cite.pmid + '/') }}" target="_blank" rel="noopener">PubMed [{{ cite.idx }}]</a>{% endif %}
+                {% if cite.doi %}<a href="{{ cite.doi_url or ('https://doi.org/' + cite.doi) }}" target="_blank" rel="noopener">DOI</a>{% endif %}
+                <a href="{{ cite.url }}" target="_blank" rel="noopener">原文 [{{ cite.idx }}]</a>
+            </span>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </article>
+    <p class="home-meta" style="margin-top:1rem;"><a href="{{ url_for('literature_qa') }}">返回文献问答</a></p>
+</section>
+{% endblock %}

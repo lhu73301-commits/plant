@@ -1,0 +1,25 @@
+<div class="top-links">
+    <a href="{{ url_for('home') }}">网站主页</a>
+    <a href="{{ url_for('index') }}">基因数据页</a>
+    <a href="{{ url_for('stats') }}">统计图</a>
+    <a href="{{ url_for('integrations') }}">BLAST/InterPro接口预留</a>
+    <a href="{{ url_for('export_site_data') }}">下载网站数据（ZIP）</a>
+    <a href="{{ url_for('export_fasta', type='protein', species=species) }}">导出蛋白FASTA</a>
+    <a href="{{ url_for('export_fasta', type='dna', species=species) }}">导出DNA FASTA</a>
+    <a href="{{ url_for('export_xlsx', species=species) }}">导出Excel</a>
+    {% if username %}
+        <a href="{{ url_for('account_center') }}">个人中心</a>
+    {% endif %}
+    {% if is_admin %}
+        <a href="{{ url_for('admin_users') }}">用户管理</a>
+        <a href="{{ url_for('admin_audit') }}">审计日志</a>
+        <a href="{{ url_for('export_audit_csv') }}">导出审计CSV</a>
+        <a href="{{ url_for('logout') }}">退出登录</a>
+    {% else %}
+        {% if username %}
+            <a href="{{ url_for('logout') }}">退出登录</a>
+        {% else %}
+            <a href="{{ url_for('login') }}">登录</a>
+        {% endif %}
+    {% endif %}
+</div>

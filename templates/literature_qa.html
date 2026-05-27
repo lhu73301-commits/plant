@@ -1,0 +1,1021 @@
+{% extends "base.html" %}
+{% block title %}文献知识发现 · Plant U-box{% endblock %}
+{% block container_class %} lit-rag-page{% endblock %}
+{% block content %}
+<div class="lit-rag-shell">
+    <header class="lit-rag-hero">
+        <div>
+            <p class="lit-rag-kicker">RAG · 本地语料 · 植物 U-box</p>
+            <h1 class="lit-rag-title">AI 辅助文献知识发现</h1>
+            <p class="lit-rag-desc">支持<strong>文献 RAG 问答</strong>与<strong>科研 Agent 模式</strong>：Agent 将自动串联本地基因库、演示 GO/KEGG、同源提示、文献向量检索与趋势图，再生成结构化科研报告；模型<strong>不得</strong>在无工具输出与摘录支撑时自由发挥。</p>
+            <p class="lit-rag-status" role="status">{{ rag_status }}</p>
+        </div>
+        <aside class="lit-rag-hero-aside">
+            <span class="lit-rag-pill">文献库更新：{{ literature_updated_at }}</span>
+            {% if can_sync %}
+            <details class="lit-rag-admin">
+                <summary>管理员</summary>
+                <form method="post" action="{{ url_for('admin_literature_sync') }}" class="lit-rag-admin-form">
+                    <button type="submit" class="lit-rag-btn-sm">同步 PubMed / bioRxiv</button>
+                </form>
+                <form method="post" action="{{ url_for('admin_literature_rag_reindex') }}" class="lit-rag-admin-form">
+                    <button type="submit" class="lit-rag-btn-sm lit-rag-btn-dark">重建向量索引（FAISS）</button>
+                </form>
+            </details>
+            {% endif %}
+        </aside>
+    </header>
+
+    {% if sync_msg %}
+    <div class="lit-rag-flash" role="status">{{ sync_msg }}</div>
+    {% endif %}
+
+    <div class="lit-rag-layout">
+        <aside class="lit-rag-sidebar">
+            <h2 class="lit-rag-side-title">筛选与模式</h2>
+            <form id="lit-rag-filter-form" class="lit-rag-filters" method="get" action="{{ url_for('literature_qa') }}">
+                <label class="lit-rag-field">
+                    <span>起始年份</span>
+                    <input type="number" name="year_min" placeholder="如 2018" value="{{ year_min or '' }}" min="1970" max="2100" step="1">
+                </label>
+                <label class="lit-rag-field">
+                    <span>结束年份</span>
+                    <input type="number" name="year_max" placeholder="如 2025" value="{{ year_max or '' }}" min="1970" max="2100" step="1">
+                </label>
+                <label class="lit-rag-field">
+                    <span>主题关键词（标题/摘要须包含）</span>
+                    <input type="text" name="topic" placeholder="如 drought, ubiquitin" value="{{ topic_filter|e }}">
+                </label>
+                <label class="lit-rag-field">
+                    <span>回答模式</span>
+                    <select name="mode" id="lit-rag-mode">
+                        <option value="qa" {% if answer_mode == 'qa' %}selected{% endif %}>知识问答（QA）</option>
+                        <option value="summarize" {% if answer_mode == 'summarize' %}selected{% endif %}>文献总结（Summarize）</option>
+                        <option value="agent" {% if answer_mode == 'agent' %}selected{% endif %}>科研 Agent（固定编排）</option>
+                        <option value="agent_react" {% if answer_mode == 'agent_react' %}selected{% endif %}>动态 Agent（规划器+工具自主编排）</option>
+                    </select>
+                </label>
+                <label class="lit-rag-field">
+                    <span>预览问题（GET，不提交大段正文）</span>
+                    <input type="text" name="q" placeholder="短关键词预览检索…" value="{{ query|e }}">
+                </label>
+                <button type="submit" class="lit-rag-btn-outline">应用筛选（GET）</button>
+            </form>
+
+            <h2 class="lit-rag-side-title">最近检索历史</h2>
+            <p class="lit-rag-side-note">会话级记忆与科研上下文会写入本地数据库，用于多轮指代与检索扩展（非文献事实）。</p>
+            <p class="lit-rag-side-note" id="lit-research-session-line">当前会话 ID：<code id="lit-research-session-id-short">—</code></p>
+            <div id="lit-research-context" class="lit-research-context"></div>
+            <div class="lit-research-toolbar">
+                <button type="button" id="lit-research-new-session" class="lit-rag-btn-outline lit-research-tiny">新建研究会话</button>
+                <button type="button" id="lit-research-save-snapshot" class="lit-rag-btn-outline lit-research-tiny">保存工作区快照</button>
+            </div>
+            <label class="lit-rag-field">
+                <span>收藏基因（会话工作区）</span>
+                <div class="lit-research-fav-row">
+                    <input type="text" id="lit-research-fav-gene" placeholder="如 OsPUB73" autocomplete="off">
+                    <button type="button" id="lit-research-fav-add" class="lit-rag-btn-sm">添加</button>
+                </div>
+            </label>
+            <h3 class="lit-rag-side-sub">会话列表</h3>
+            <ul id="lit-research-session-list" class="lit-research-session-list" aria-label="研究会话"></ul>
+            <h3 class="lit-rag-side-sub">快照</h3>
+            <ul id="lit-research-snapshot-list" class="lit-research-snapshot-list" aria-label="工作区快照"></ul>
+
+            <p class="lit-rag-side-note"><a class="lit-rag-btn-outline lit-research-tiny" href="{{ url_for('research_agent_trace') }}">推理轨迹（最近一轮动态 Agent）</a></p>
+
+            <h2 class="lit-rag-side-title">最近问题</h2>
+            <ul id="lit-rag-recent" class="lit-rag-recent" aria-label="最近提问"></ul>
+            <button type="button" id="lit-rag-recent-clear" class="lit-rag-linkbtn">清空历史</button>
+
+            <h2 class="lit-rag-side-title">知识图谱</h2>
+            <p class="lit-rag-side-note">回答中的基因 / 物种可跳转至图谱（按物种预筛选）。</p>
+            <a id="lit-rag-kg-link" class="lit-rag-btn-outline" href="{{ url_for('knowledge_graph_view') }}">打开知识图谱</a>
+        </aside>
+
+        <div class="lit-rag-main">
+            <div class="lit-rag-scroll" id="lit-chat-scroll">
+                {% if not query %}
+                <div class="lit-rag-empty" id="lit-chat-empty">
+                    <p class="lit-rag-greet">基于本地 U-box 文献语料提问</p>
+                    <p class="lit-rag-lead">建议包含基因符号（如 OsPUB73、PUB13）、物种或胁迫关键词；开启「流式」可边看边生成。</p>
+                    <div class="lit-rag-chips" aria-label="示例">
+                        <button type="button" class="lit-rag-chip" data-lit-prompt="OsPUB73 与干旱胁迫相关的研究有哪些发现？">OsPUB73 · 干旱</button>
+                        <button type="button" class="lit-rag-chip" data-lit-prompt="Arabidopsis PUB 家族在免疫信号中的调控角色？">Arabidopsis · 免疫</button>
+                        <button type="button" class="lit-rag-chip" data-lit-prompt="分析水稻干旱相关 PUB 基因并总结机制与研究趋势。" data-lit-mode="agent_react">动态 Agent · 水稻 PUB 干旱</button>
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if query %}
+                <div class="lit-msg lit-msg-user">
+                    <div class="lit-bubble lit-bubble-user">{{ query }}</div>
+                </div>
+                {% endif %}
+
+                {% if query and answer_blocks %}
+                    {% for block in answer_blocks %}
+                    <div class="lit-msg lit-msg-assistant">
+                        <div class="lit-rag-card">
+                            <div class="lit-rag-evidence-row">
+                                {% if block.evidence_level %}
+                                <span class="lit-rag-badge">证据等级：{{ block.evidence_level }}</span>
+                                {% endif %}
+                                {% if block.confidence is not none %}
+                                <span class="lit-rag-badge lit-rag-badge-soft">可信度 ≈ {{ block.confidence }}</span>
+                                {% endif %}
+                                {% if block.vector_rag_used %}
+                                <span class="lit-rag-badge lit-rag-badge-soft">向量 RAG</span>
+                                {% endif %}
+                                {% if block.answer_mode == 'agent' or block.answer_mode == 'agent_react' %}
+                                <span class="lit-rag-badge">科研 Agent</span>
+                                {% if block.answer_mode == 'agent_react' %}<span class="lit-rag-badge lit-rag-badge-soft">动态</span>{% endif %}
+                                {% elif block.answer_mode == 'summarize' %}
+                                <span class="lit-rag-badge">综述模式</span>
+                                {% endif %}
+                            </div>
+                            {% if block.keywords %}
+                            <p class="lit-rag-entities"><strong>关键词 / 实体：</strong>{{ block.keywords | join(', ') }}</p>
+                            {% endif %}
+                            {% if block.llm_used %}<p class="lit-ai-note">回答由大模型在<strong>检索摘录限定上下文</strong>内生成，引用编号与下列文献一致。</p>{% endif %}
+                            {% if block.llm_note %}<p class="lit-ai-warn">{{ block.llm_note }}</p>{% endif %}
+                            {% if block.pathway_hints %}
+                            <p class="lit-rag-entities"><strong>通路/主题提示（摘录字面）：</strong>{{ block.pathway_hints | join(' · ') }}</p>
+                            {% endif %}
+                            {% if block.related_genes_derived %}
+                            <p class="lit-rag-entities"><strong>跨文献基因提示：</strong>{{ block.related_genes_derived | join(', ') }}</p>
+                            {% endif %}
+                            {% if (block.answer_mode == 'agent' or block.answer_mode == 'agent_react') and block.agent %}
+                            <div class="lit-agent-panel">
+                                <h3 class="lit-rag-subh">Agent 工作流</h3>
+                                <ol class="lit-agent-steps">
+                                    {% for st in block.agent.workflow_steps %}
+                                    <li class="lit-agent-step lit-agent-step-{{ st.status }}"><strong>{{ st.label }}</strong><p class="lit-agent-step-detail">{{ st.detail }}</p></li>
+                                    {% endfor %}
+                                </ol>
+                                {% if block.agent.charts %}
+                                <h3 class="lit-rag-subh">自动图表</h3>
+                                <div class="lit-agent-chart-row">
+                                    {% if block.agent.charts.get('go_bubble_svg') %}<div class="lit-agent-chart-cell">{{ block.agent.charts.go_bubble_svg|safe }}</div>{% endif %}
+                                    {% if block.agent.charts.get('year_bar_svg') %}<div class="lit-agent-chart-cell">{{ block.agent.charts.year_bar_svg|safe }}</div>{% endif %}
+                                </div>
+                                {% endif %}
+                                {% if block.agent.gene_hits %}
+                                <h3 class="lit-rag-subh">基因库命中（节选）</h3>
+                                <div class="lit-agent-gene-table-wrap">
+                                    <table class="lit-agent-gene-table">
+                                        <thead><tr><th>gene_id</th><th>species</th><th>description</th></tr></thead>
+                                        <tbody>
+                                        {% for g in block.agent.gene_hits[:14] %}
+                                        <tr><td>{{ g.gene_id }}</td><td>{{ g.species }}</td><td>{% set d = g.description or '' %}{{ d[:140] }}{% if d|length > 140 %}…{% endif %}</td></tr>
+                                        {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {% endif %}
+                                {% if block.agent.nl_db_trace %}
+                                <h3 class="lit-rag-subh">自然语言 → 数据库追溯</h3>
+                                <pre class="lit-agent-trace">{{ block.agent.nl_db_trace }}</pre>
+                                {% endif %}
+                                {% if block.answer_mode == 'agent_react' and block.agent.dynamic_trace %}
+                                <details class="lit-agent-dynamic-trace">
+                                    <summary class="lit-rag-subh">动态 Agent · 草稿本 / 推理轨迹</summary>
+                                    <pre class="lit-agent-trace">{{ block.agent.dynamic_trace | tojson(indent=2) }}</pre>
+                                </details>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+
+                            {% if block.answer_mode == 'agent' or block.answer_mode == 'agent_react' %}
+                                {% if block.agent_sections %}
+                                <div class="lit-struct-grid lit-agent-report-grid">
+                                    {% if block.agent_sections.get('background') %}<section class="lit-struct-card"><h4 class="lit-struct-h">背景</h4><div class="lit-struct-body">{{ block.agent_sections.background }}</div></section>{% endif %}
+                                    {% if block.agent_sections.get('related_genes') %}<section class="lit-struct-card"><h4 class="lit-struct-h">相关基因</h4><div class="lit-struct-body">{{ block.agent_sections.related_genes }}</div></section>{% endif %}
+                                    {% if block.agent_sections.get('go_analysis') %}<section class="lit-struct-card"><h4 class="lit-struct-h">GO 分析</h4><div class="lit-struct-body">{{ block.agent_sections.go_analysis }}</div></section>{% endif %}
+                                    {% if block.agent_sections.get('kegg_pathways') %}<section class="lit-struct-card"><h4 class="lit-struct-h">KEGG 通路</h4><div class="lit-struct-body">{{ block.agent_sections.kegg_pathways }}</div></section>{% endif %}
+                                    {% if block.agent_sections.get('literature_summary') %}<section class="lit-struct-card lit-struct-card-wide"><h4 class="lit-struct-h">文献综述</h4><div class="lit-struct-body">{{ block.agent_sections.literature_summary }}</div></section>{% endif %}
+                                    {% if block.agent_sections.get('research_trends') %}<section class="lit-struct-card"><h4 class="lit-struct-h">研究趋势</h4><div class="lit-struct-body">{{ block.agent_sections.research_trends }}</div></section>{% endif %}
+                                    {% if block.agent_sections.get('potential_functions') %}<section class="lit-struct-card"><h4 class="lit-struct-h">潜在功能</h4><div class="lit-struct-body">{{ block.agent_sections.potential_functions }}</div></section>{% endif %}
+                                    {% if block.agent_sections.get('future_directions') %}<section class="lit-struct-card"><h4 class="lit-struct-h">未来方向</h4><div class="lit-struct-body">{{ block.agent_sections.future_directions }}</div></section>{% endif %}
+                                    {% if block.agent_sections.get('experimental_suggestions') %}<section class="lit-struct-card lit-struct-card-wide"><h4 class="lit-struct-h">实验建议</h4><div class="lit-struct-body">{{ block.agent_sections.experimental_suggestions }}</div></section>{% endif %}
+                                    {% if block.agent_sections.get('supporting_literature') %}<section class="lit-struct-card lit-struct-card-wide"><h4 class="lit-struct-h">支撑文献</h4><div class="lit-struct-body">{{ block.agent_sections.supporting_literature }}</div></section>{% endif %}
+                                    {% if block.agent_sections.get('confidence') %}<section class="lit-struct-card lit-struct-card-narrow"><h4 class="lit-struct-h">可信度</h4><div class="lit-struct-body">{{ block.agent_sections.confidence }}</div></section>{% endif %}
+                                </div>
+                                {% else %}
+                                <div class="lit-answer-body lit-answer-pre">{{ block.answer }}</div>
+                                {% endif %}
+                            {% elif block.structured and block.structured.get('answer') %}
+                            <div class="lit-answer-body lit-answer-pre">{{ block.structured.answer }}</div>
+                            {% else %}
+                            <div class="lit-answer-body">{{ block.answer }}</div>
+                            {% endif %}
+
+                            {% if block.answer_mode != 'agent' and block.answer_mode != 'agent_react' and block.structured %}
+                            <div class="lit-struct-grid">
+                                {% if block.structured.get('evidence') %}
+                                <section class="lit-struct-card"><h4 class="lit-struct-h">证据与分析</h4><div class="lit-struct-body">{{ block.structured.evidence }}</div></section>
+                                {% endif %}
+                                {% if block.structured.get('related_genes') %}
+                                <section class="lit-struct-card"><h4 class="lit-struct-h">相关基因</h4><div class="lit-struct-body">{{ block.structured.related_genes }}</div></section>
+                                {% endif %}
+                                {% if block.structured.get('related_pathways') %}
+                                <section class="lit-struct-card"><h4 class="lit-struct-h">相关通路/主题</h4><div class="lit-struct-body">{{ block.structured.related_pathways }}</div></section>
+                                {% endif %}
+                                {% if block.structured.get('supporting_literature') %}
+                                <section class="lit-struct-card"><h4 class="lit-struct-h">支撑文献</h4><div class="lit-struct-body">{{ block.structured.supporting_literature }}</div></section>
+                                {% endif %}
+                                {% if block.structured.get('confidence') %}
+                                <section class="lit-struct-card lit-struct-card-narrow"><h4 class="lit-struct-h">可信度</h4><div class="lit-struct-body">{{ block.structured.confidence }}</div></section>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+
+                            {% if block.sentence_evidence %}
+                            <h3 class="lit-rag-subh">句子级证据</h3>
+                            <ul class="lit-rag-sent-list">
+                                {% for se in block.sentence_evidence %}
+                                <li class="lit-rag-sent-li">
+                                    <a class="lit-rag-sent-ref" href="#cite-{{ se.cite_idx }}">[{{ se.cite_idx }}]</a>
+                                    {% if se.liter_id %}<a class="lit-rag-sent-local" href="{{ url_for('literature_detail', liter_id=se.liter_id) }}">本地</a> <a class="lit-rag-sent-local" href="{{ url_for('literature_download_pdf', liter_id=se.liter_id) }}">PDF</a>{% endif %}
+                                    <span class="lit-rag-sent-txt">{{ se.sentence }}</span>
+                                    {% if se.pmid %}<span class="lit-rag-cite-meta">PMID {{ se.pmid }}</span>{% endif %}
+                                </li>
+                                {% endfor %}
+                            </ul>
+                            {% endif %}
+
+                            {% if block.citations %}
+                            {% set lid_ns = namespace(ids=[]) %}
+                            {% for cite in block.citations %}
+                                {% if cite.liter_id and cite.liter_id not in lid_ns.ids %}
+                                    {% set _ = lid_ns.ids.append(cite.liter_id) %}
+                                {% endif %}
+                            {% endfor %}
+                            <h3 class="lit-rag-subh">引用来源</h3>
+                            <ol class="lit-rag-cite-ol">
+                                {% for cite in block.citations %}
+                                <li class="lit-rag-cite-li" id="cite-{{ cite.idx }}">
+                                    <span class="lit-rag-cite-title">{{ cite.title }}</span>
+                                    <span class="lit-rag-cite-meta">{{ cite.year }} · {{ cite.journal }}</span>
+                                    <span class="lit-rag-cite-links">
+                                        {% if cite.liter_id %}<a href="{{ url_for('literature_detail', liter_id=cite.liter_id) }}">本地详情</a> <a href="{{ url_for('literature_download_pdf', liter_id=cite.liter_id) }}">PDF</a>{% endif %}
+                                        {% if cite.pmid %}<a href="{{ cite.pubmed_url or ('https://pubmed.ncbi.nlm.nih.gov/' + cite.pmid + '/') }}" target="_blank" rel="noopener">PubMed {{ cite.pmid }}</a>{% endif %}
+                                        {% if cite.doi and cite.doi_url %}<a href="{{ cite.doi_url }}" target="_blank" rel="noopener">DOI</a>{% elif cite.doi %}<a href="https://doi.org/{{ cite.doi }}" target="_blank" rel="noopener">DOI</a>{% endif %}
+                                        <a href="{{ cite.url }}" target="_blank" rel="noopener">原文链接</a>
+                                    </span>
+                                </li>
+                                {% endfor %}
+                            </ol>
+                            {% if lid_ns.ids %}
+                            <div class="lit-rag-cite-pdf-row">
+                                <button type="button" class="lit-rag-btn-outline lit-block-cite-pdf-btn" data-liter-ids='{{ lid_ns.ids | tojson }}'>合并下载本块引用 PDF</button>
+                                <span class="lit-rag-cite-pdf-note" aria-live="polite"></span>
+                            </div>
+                            {% endif %}
+                            {% endif %}
+
+                            {% if block.related_literature %}
+                            <h3 class="lit-rag-subh">相关文献</h3>
+                            <ul class="lit-rag-related">
+                                {% for r in block.related_literature %}
+                                <li>
+                                    <a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.title }}</a>
+                                    <span class="lit-rag-cite-meta">{{ r.year }} {% if r.pmid %}· PMID {{ r.pmid }}{% endif %}</span>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                            {% endif %}
+
+                            <div class="lit-rag-kg-row">
+                                <a class="lit-rag-btn-outline" href="{{ url_for('knowledge_graph_view') }}{% if block.kg_species_hint or block.gene %}?{% if block.kg_species_hint %}species={{ block.kg_species_hint|urlencode }}{% endif %}{% if block.kg_species_hint and block.gene %}&{% endif %}{% if block.gene %}gene={{ block.gene|urlencode }}{% endif %}{% endif %}">在知识图谱中探索关联</a>
+                            </div>
+
+                            <div class="lit-share-row">
+                                <button type="button" id="lit-page-share-btn" class="lit-rag-btn-ghost">保存分享链接</button>
+                                <span id="lit-page-share-out" class="lit-share-out"></span>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    <script type="application/json" id="lit-page-share-payload">{{ {"query": query, "blocks": answer_blocks } | tojson }}</script>
+                {% elif query %}
+                <div class="lit-msg lit-msg-assistant">
+                    <div class="lit-rag-card lit-rag-card-muted">未找到匹配文献，请先同步文献库或放宽筛选条件。</div>
+                </div>
+                {% endif %}
+
+                <div class="lit-msg lit-msg-assistant lit-stream-msg" id="lit-stream-thread" hidden>
+                    <div class="lit-rag-card">
+                        <div class="lit-rag-evidence-row" id="lit-stream-evidence"></div>
+                        <div id="lit-stream-agent-workflow" class="lit-agent-stream-wrap" hidden></div>
+                        <div id="lit-stream-agent-charts" class="lit-agent-stream-wrap" hidden></div>
+                        <p class="lit-rag-entities" id="lit-stream-entities" hidden></p>
+                        <p class="lit-stream-status" id="lit-stream-status"></p>
+                        <div id="lit-stream-answer" class="lit-answer-body lit-stream-body"></div>
+                        <div id="lit-stream-struct-wrap" class="lit-struct-grid lit-stream-struct-wrap" hidden></div>
+                        <div id="lit-stream-agent-struct-wrap" class="lit-struct-grid lit-stream-struct-wrap lit-agent-report-grid" hidden></div>
+                        <h3 class="lit-rag-subh" id="lit-stream-sent-h" hidden>句子级证据</h3>
+                        <ul class="lit-rag-sent-list" id="lit-stream-sent" hidden></ul>
+                        <h3 class="lit-rag-subh" id="lit-stream-cite-h" hidden>引用来源</h3>
+                        <ol class="lit-rag-cite-ol" id="lit-stream-cite-ol" hidden></ol>
+                        <div class="lit-rag-cite-pdf-row" id="lit-stream-cite-pdf-row" hidden>
+                            <button type="button" class="lit-rag-btn-outline" id="lit-stream-cite-pdf-btn">合并下载本次引用 PDF</button>
+                            <span class="lit-rag-cite-pdf-note" id="lit-stream-cite-pdf-note" aria-live="polite"></span>
+                        </div>
+                        <h3 class="lit-rag-subh" id="lit-stream-rel-h" hidden>相关文献</h3>
+                        <ul class="lit-rag-related" id="lit-stream-related"></ul>
+                        <div class="lit-rag-kg-row" id="lit-stream-kg" hidden></div>
+                        <p id="lit-stream-share" class="lit-share-out" hidden></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lit-rag-composer">
+                <form id="lit-qa-form" class="lit-rag-composer-form" method="post" action="{{ url_for('literature_qa') }}">
+                    <input type="hidden" name="year_min" value="{{ year_min or '' }}">
+                    <input type="hidden" name="year_max" value="{{ year_max or '' }}">
+                    <input type="hidden" name="topic" value="{{ topic_filter|e }}">
+                    <input type="hidden" name="mode" id="lit-rag-mode-hidden" value="{{ answer_mode }}">
+                    <label class="sr-only" for="lit-qa-query">研究问题</label>
+                    <textarea id="lit-qa-query" name="query" rows="2" placeholder="描述你的研究问题（将先经本地文献检索与 RAG 上下文构建）…" autocomplete="off">{{ query }}</textarea>
+                    <div class="lit-rag-composer-bar">
+                        <label class="lit-rag-switch">
+                            <input type="checkbox" id="lit-stream-cb" name="use_stream" value="1" checked>
+                            <span>流式输出（SSE）</span>
+                        </label>
+                        <button type="submit" class="lit-rag-send">提交</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var REC_KEY = "ubox_lit_recent_v1";
+    var MAX_REC = 14;
+    var shareApi = "{{ url_for('api_literature_qa_share') }}";
+    var streamApi = "{{ url_for('api_literature_qa_stream') }}";
+    var pdfBatchApi = "{{ url_for('api_literature_pdf_batch') }}";
+    var researchMemoryApi = "{{ url_for('api_research_memory_state') }}";
+    var researchMemoryNew = "{{ url_for('api_research_memory_session_new') }}";
+    var researchMemoryActivate = "{{ url_for('api_research_memory_session_activate') }}";
+    var researchMemoryFavorite = "{{ url_for('api_research_memory_favorite') }}";
+    var researchMemorySnapshot = "{{ url_for('api_research_memory_snapshot') }}";
+    var kgBase = "{{ url_for('knowledge_graph_view') }}";
+    var LIT_DETAIL_URL_TEMPLATE = {{ url_for('literature_detail', liter_id=888888888)|tojson }};
+    var LIT_PDF_URL_TEMPLATE = {{ url_for('literature_download_pdf', liter_id=888888888)|tojson }};
+    function litLocalDetailUrl(id) {
+        return LIT_DETAIL_URL_TEMPLATE.replace("888888888", String(id));
+    }
+    function litLocalPdfUrl(id) {
+        return LIT_PDF_URL_TEMPLATE.replace("888888888", String(id));
+    }
+    function uniqueLiterIdsFromCites(cites) {
+        var seen = {};
+        var out = [];
+        (cites || []).forEach(function (c) {
+            var id = c && c.liter_id;
+            if (id == null || id === "") return;
+            id = Number(id);
+            if (Number.isNaN(id) || seen[id]) return;
+            seen[id] = 1;
+            out.push(id);
+        });
+        return out;
+    }
+    function litDownloadPdfBatch(literIds, noteEl, btnEl) {
+        if (!literIds || !literIds.length) {
+            if (noteEl) noteEl.textContent = "没有可合并的本地文献 ID。";
+            return;
+        }
+        if (btnEl) btnEl.disabled = true;
+        if (noteEl) noteEl.textContent = "正在生成 PDF…";
+        fetch(pdfBatchApi, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ liter_ids: literIds })
+        }).then(function (res) {
+            var ct = (res.headers.get("content-type") || "").toLowerCase();
+            if (!res.ok) {
+                if (ct.indexOf("application/json") >= 0) {
+                    return res.json().then(function (j) {
+                        var m = j.error || ("HTTP " + res.status);
+                        if (j.detail) m += " — " + String(j.detail).replace(/\n/g, " ").slice(0, 500);
+                        throw new Error(m);
+                    });
+                }
+                return res.text().then(function (t) { throw new Error(t.slice(0, 160) || ("HTTP " + res.status)); });
+            }
+            if (ct.indexOf("application/pdf") < 0) {
+                return res.text().then(function (t) { throw new Error(t.slice(0, 120) || "响应不是 PDF"); });
+            }
+            return res.blob();
+        }).then(function (blob) {
+            if (noteEl) noteEl.textContent = "";
+            var u = URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = u;
+            a.download = "literature_batch_" + literIds.length + ".pdf";
+            a.rel = "noopener";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(u);
+        }).catch(function (e) {
+            if (noteEl) noteEl.textContent = e.message || String(e);
+        }).finally(function () {
+            if (btnEl) btnEl.disabled = false;
+        });
+    }
+    var streamCitePdfRow = document.getElementById("lit-stream-cite-pdf-row");
+    var streamCitePdfBtn = document.getElementById("lit-stream-cite-pdf-btn");
+    var streamCitePdfNote = document.getElementById("lit-stream-cite-pdf-note");
+    function updateStreamCitePdfUI(cites) {
+        if (!streamCitePdfRow || !streamCitePdfBtn) return;
+        if (streamCitePdfNote) streamCitePdfNote.textContent = "";
+        var ids = uniqueLiterIdsFromCites(cites);
+        if (!ids.length) {
+            streamCitePdfRow.hidden = true;
+            streamCitePdfBtn.onclick = null;
+            return;
+        }
+        streamCitePdfRow.hidden = false;
+        streamCitePdfBtn.onclick = function () {
+            litDownloadPdfBatch(ids, streamCitePdfNote, streamCitePdfBtn);
+        };
+    }
+    var scrollEl = document.getElementById("lit-chat-scroll");
+    var modeSelect = document.getElementById("lit-rag-mode");
+    var modeHidden = document.getElementById("lit-rag-mode-hidden");
+    var kgLink = document.getElementById("lit-rag-kg-link");
+
+    function syncMode() {
+        if (modeSelect && modeHidden) modeHidden.value = modeSelect.value;
+    }
+    if (modeSelect) modeSelect.addEventListener("change", syncMode);
+    syncMode();
+
+    function scrollBottom() {
+        if (scrollEl) scrollEl.scrollTop = scrollEl.scrollHeight;
+    }
+    function esc(s) {
+        if (!s) return "";
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+    }
+    function readRecent() {
+        try { return JSON.parse(localStorage.getItem(REC_KEY) || "[]"); } catch (e) { return []; }
+    }
+    function writeRecent(arr) {
+        localStorage.setItem(REC_KEY, JSON.stringify(arr.slice(0, MAX_REC)));
+    }
+    function pushRecent(q) {
+        q = (q || "").trim();
+        if (q.length < 4) return;
+        var a = readRecent().filter(function (x) { return x !== q; });
+        a.unshift(q);
+        writeRecent(a);
+        renderRecent();
+    }
+    function renderRecent() {
+        var ul = document.getElementById("lit-rag-recent");
+        if (!ul) return;
+        ul.innerHTML = "";
+        readRecent().forEach(function (q) {
+            var li = document.createElement("li");
+            var a = document.createElement("a");
+            a.href = "#";
+            a.textContent = q.length > 80 ? q.slice(0, 80) + "…" : q;
+            a.addEventListener("click", function (e) {
+                e.preventDefault();
+                var ta = document.getElementById("lit-qa-query");
+                if (ta) { ta.value = q; ta.focus(); }
+            });
+            li.appendChild(a);
+            ul.appendChild(li);
+        });
+    }
+    renderRecent();
+    var clr = document.getElementById("lit-rag-recent-clear");
+    if (clr) clr.addEventListener("click", function () {
+        localStorage.removeItem(REC_KEY);
+        renderRecent();
+    });
+
+    function renderShareLine(container, data) {
+        if (!container || !data || !data.path) return;
+        container.hidden = false;
+        container.textContent = "";
+        container.className = "lit-share-out lit-share-inline";
+        var full = window.location.origin + data.path;
+        container.appendChild(document.createTextNode("已保存分享："));
+        var a = document.createElement("a");
+        a.href = data.path;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = full;
+        container.appendChild(a);
+    }
+    function postShare(payload) {
+        return fetch(shareApi, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        }).then(function (res) {
+            return res.text().then(function (t) {
+                var j = {};
+                try { j = JSON.parse(t); } catch (e) { throw new Error(t.slice(0, 200) || ("HTTP " + res.status)); }
+                if (!res.ok) throw new Error(j.error || ("HTTP " + res.status));
+                return j;
+            });
+        });
+    }
+
+    function citeOlHtml(cites) {
+        return (cites || []).map(function (c) {
+            var idx = c.idx != null ? c.idx : "";
+            var lid = c.liter_id
+                ? '<a href="' + esc(litLocalDetailUrl(c.liter_id)) + '">本地详情</a> <a href="' + esc(litLocalPdfUrl(c.liter_id)) + '">PDF</a> '
+                : "";
+            var pm = c.pmid ? '<a href="' + esc(c.pubmed_url || ("https://pubmed.ncbi.nlm.nih.gov/" + c.pmid + "/")) + '" target="_blank" rel="noopener">PubMed ' + esc(c.pmid) + "</a>" : "";
+            var doi = c.doi ? '<a href="' + esc(c.doi_url || ("https://doi.org/" + c.doi)) + '" target="_blank" rel="noopener">DOI</a>' : "";
+            return '<li class="lit-rag-cite-li" id="stream-cite-' + esc(String(idx)) + '"><span class="lit-rag-cite-title">' + esc(c.title) + '</span> <span class="lit-rag-cite-meta">' + esc(c.year) + " · " + esc(c.journal || "") + '</span><span class="lit-rag-cite-links">' + lid + pm + " " + doi + ' <a href="' + esc(c.url) + '" target="_blank" rel="noopener">原文</a></span></li>';
+        }).join("");
+    }
+    function formatAgentReportSections(sec) {
+        if (!sec) return "";
+        var order = [
+            ["background", "背景"],
+            ["related_genes", "相关基因"],
+            ["go_analysis", "GO 分析"],
+            ["kegg_pathways", "KEGG 通路"],
+            ["literature_summary", "文献综述"],
+            ["research_trends", "研究趋势"],
+            ["potential_functions", "潜在功能"],
+            ["future_directions", "未来方向"],
+            ["experimental_suggestions", "实验建议"],
+            ["supporting_literature", "支撑文献"],
+            ["confidence", "可信度"]
+        ];
+        var parts = [];
+        for (var i = 0; i < order.length; i++) {
+            var k = order[i][0], lab = order[i][1];
+            if (sec[k]) {
+                var wide = (k === "literature_summary" || k === "experimental_suggestions" || k === "supporting_literature") ? " lit-struct-card-wide" : "";
+                parts.push('<section class="lit-struct-card' + wide + '"><h4 class="lit-struct-h">' + esc(lab) + '</h4><div class="lit-struct-body">' + esc(sec[k]) + "</div></section>");
+            }
+        }
+        return parts.join("");
+    }
+    function renderWorkflow(steps) {
+        if (!steps || !steps.length) return "";
+        var ol = '<ol class="lit-agent-steps">';
+        for (var i = 0; i < steps.length; i++) {
+            var s = steps[i];
+            var st = s.status || "ok";
+            ol += '<li class="lit-agent-step lit-agent-step-' + esc(st) + '"><strong>' + esc(s.label || "") + '</strong><p class="lit-agent-step-detail">' + esc(s.detail || "") + "</p></li>";
+        }
+        ol += "</ol>";
+        return '<h3 class="lit-rag-subh">Agent 工作流</h3>' + ol;
+    }
+    function renderAgentCharts(charts) {
+        if (!charts) return "";
+        var row = '<h3 class="lit-rag-subh">自动图表</h3><div class="lit-agent-chart-row">';
+        if (charts.go_bubble_svg) row += '<div class="lit-agent-chart-cell">' + charts.go_bubble_svg + "</div>";
+        if (charts.year_bar_svg) row += '<div class="lit-agent-chart-cell">' + charts.year_bar_svg + "</div>";
+        row += "</div>";
+        return row;
+    }
+    function formatStructuredSections(sec) {
+        if (!sec) return "";
+        var order = [
+            ["evidence", "证据与分析"],
+            ["related_genes", "相关基因"],
+            ["related_pathways", "相关通路/主题"],
+            ["supporting_literature", "支撑文献"],
+            ["confidence", "可信度"]
+        ];
+        var parts = [];
+        for (var i = 0; i < order.length; i++) {
+            var k = order[i][0], lab = order[i][1];
+            if (sec[k]) {
+                parts.push('<section class="lit-struct-card"><h4 class="lit-struct-h">' + esc(lab) + '</h4><div class="lit-struct-body">' + esc(sec[k]) + "</div></section>");
+            }
+        }
+        return parts.join("");
+    }
+    function renderSentenceEvidence(list) {
+        var sentH = document.getElementById("lit-stream-sent-h");
+        var sentEl = document.getElementById("lit-stream-sent");
+        if (!sentEl || !list || !list.length) {
+            if (sentH) sentH.hidden = true;
+            if (sentEl) { sentEl.innerHTML = ""; sentEl.hidden = true; }
+            return;
+        }
+        if (sentH) sentH.hidden = false;
+        sentEl.hidden = false;
+        sentEl.innerHTML = list.map(function (se) {
+            var lid = se.liter_id
+                ? '<a class="lit-rag-sent-local" href="' + esc(litLocalDetailUrl(se.liter_id)) + '">本地</a> <a class="lit-rag-sent-local" href="' + esc(litLocalPdfUrl(se.liter_id)) + '">PDF</a> '
+                : "";
+            var pm = se.pmid ? '<span class="lit-rag-cite-meta">PMID ' + esc(se.pmid) + "</span>" : "";
+            return '<li class="lit-rag-sent-li"><a class="lit-rag-sent-ref" href="#stream-cite-' + esc(String(se.cite_idx)) + '">[' + esc(String(se.cite_idx)) + "]</a> " + lid + '<span class="lit-rag-sent-txt">' + esc(se.sentence) + "</span> " + pm + "</li>";
+        }).join("");
+    }
+    function relatedHtml(rel) {
+        return (rel || []).map(function (r) {
+            return '<li><a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.title) + '</a> <span class="lit-rag-cite-meta">' + esc(r.year || "") + "</span></li>";
+        }).join("");
+    }
+    function setKgHref(meta) {
+        if (!kgLink) return;
+        var q = [];
+        if (meta.kg_species_hint) q.push("species=" + encodeURIComponent(meta.kg_species_hint));
+        if (meta.gene) q.push("gene=" + encodeURIComponent(meta.gene));
+        kgLink.href = q.length ? kgBase + "?" + q.join("&") : kgBase;
+    }
+
+    var ta = document.getElementById("lit-qa-query");
+    if (ta) {
+        ta.addEventListener("input", function () {
+            ta.style.height = "auto";
+            ta.style.height = Math.min(ta.scrollHeight, 220) + "px";
+        });
+        ta.dispatchEvent(new Event("input"));
+    }
+    document.querySelectorAll("[data-lit-prompt]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            var p = btn.getAttribute("data-lit-prompt");
+            if (ta && p) { ta.value = p; ta.focus(); ta.dispatchEvent(new Event("input")); }
+            var m = btn.getAttribute("data-lit-mode");
+            if (modeSelect && m) { modeSelect.value = m; syncMode(); }
+        });
+    });
+
+    function refreshResearchPanel() {
+        fetch(researchMemoryApi, { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+            var sid = d.session_id || "";
+            var shortEl = document.getElementById("lit-research-session-id-short");
+            if (shortEl) shortEl.textContent = sid ? sid.slice(0, 10) + "…" : "—";
+            var ctx = document.getElementById("lit-research-context");
+            var b = d.brief;
+            if (ctx && b && b.context) {
+                var c = b.context;
+                var lines = [];
+                if (c.genes && c.genes.length) lines.push("<strong>最近基因</strong>：" + esc(c.genes.slice(0, 10).join(", ")));
+                if (c.favorite_genes && c.favorite_genes.length) lines.push("<strong>收藏基因</strong>：" + esc(c.favorite_genes.slice(0, 10).join(", ")));
+                if (c.species) lines.push("<strong>物种语境</strong>：" + esc(c.species));
+                if (c.topic) lines.push("<strong>研究方向</strong>：" + esc(String(c.topic).slice(0, 200)));
+                if (b.rolling_summary) lines.push("<strong>历史摘要</strong>：" + esc(String(b.rolling_summary).slice(0, 420)) + (String(b.rolling_summary).length > 420 ? "…" : ""));
+                ctx.innerHTML = lines.length ? lines.join("<br>") : '<span class="lit-rag-side-note">尚无上下文；完成一轮问答后会自动提取基因与主题。</span>';
+            }
+            var ul = document.getElementById("lit-research-session-list");
+            if (ul) {
+                ul.innerHTML = "";
+                (d.sessions || []).forEach(function (s) {
+                    var li = document.createElement("li");
+                    var btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "lit-research-session-btn";
+                    var cur = s.id === sid ? " · 当前" : "";
+                    btn.textContent = (s.title || "对话").slice(0, 36) + cur;
+                    btn.addEventListener("click", function () {
+                        fetch(researchMemoryActivate, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            credentials: "same-origin",
+                            body: JSON.stringify({ id: s.id })
+                        }).then(function () { refreshResearchPanel(); });
+                    });
+                    li.appendChild(btn);
+                    ul.appendChild(li);
+                });
+            }
+            var sn = document.getElementById("lit-research-snapshot-list");
+            if (sn) {
+                sn.innerHTML = "";
+                (d.snapshots || []).forEach(function (x) {
+                    var li = document.createElement("li");
+                    li.textContent = (x.label || "快照") + " · " + (x.created_at || "");
+                    sn.appendChild(li);
+                });
+            }
+        }).catch(function () {});
+    }
+    refreshResearchPanel();
+    var newSess = document.getElementById("lit-research-new-session");
+    if (newSess) newSess.addEventListener("click", function () {
+        fetch(researchMemoryNew, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({}) })
+            .then(function () { refreshResearchPanel(); });
+    });
+    var favBtn = document.getElementById("lit-research-fav-add");
+    var favInp = document.getElementById("lit-research-fav-gene");
+    if (favBtn && favInp) favBtn.addEventListener("click", function () {
+        var g = (favInp.value || "").trim();
+        if (!g) return;
+        fetch(researchMemoryFavorite, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ gene: g, action: "add" })
+        }).then(function () { favInp.value = ""; refreshResearchPanel(); });
+    });
+    var snapBtn = document.getElementById("lit-research-save-snapshot");
+    if (snapBtn) snapBtn.addEventListener("click", function () {
+        var label = window.prompt("快照标题（将保存当前页可得的问答摘要）", "工作区快照");
+        if (!label) return;
+        var out = document.getElementById("lit-stream-answer");
+        var taq = document.getElementById("lit-qa-query");
+        var payload = {
+            query: taq ? taq.value : "",
+            answer_preview: out ? out.textContent.slice(0, 12000) : "",
+            mode: modeHidden ? modeHidden.value : "qa",
+            saved_at: new Date().toISOString()
+        };
+        fetch(researchMemorySnapshot, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ label: label, payload: payload })
+        }).then(function (r) { return r.json(); }).then(function () { refreshResearchPanel(); }).catch(function () {});
+    });
+
+    var form = document.getElementById("lit-qa-form");
+    if (form) {
+        form.addEventListener("submit", function (ev) {
+            var sf = document.getElementById("lit-rag-filter-form");
+            if (sf) {
+                var ymin = sf.querySelector('input[name="year_min"]');
+                var ymax = sf.querySelector('input[name="year_max"]');
+                var top = sf.querySelector('input[name="topic"]');
+                var md = sf.querySelector('select[name="mode"]');
+                var tymin = form.querySelector('input[name="year_min"]');
+                var tymax = form.querySelector('input[name="year_max"]');
+                var ttop = form.querySelector('input[name="topic"]');
+                if (tymin && ymin) tymin.value = ymin.value;
+                if (tymax && ymax) tymax.value = ymax.value;
+                if (ttop && top) ttop.value = top.value;
+                if (md && modeHidden) modeHidden.value = md.value;
+            }
+            var inp = document.getElementById("lit-qa-query");
+            var cb = document.getElementById("lit-stream-cb");
+            var q = inp && inp.value ? inp.value.trim() : "";
+            syncMode();
+            if (!cb || !cb.checked || !q) return;
+            ev.preventDefault();
+            pushRecent(q);
+            var empty = document.getElementById("lit-chat-empty");
+            if (empty) empty.hidden = true;
+            var streamMeta = { gene: null, citations: [], related: [], confidence: null, evidence_level: null, kg_species_hint: null };
+            var streamQ = q;
+            var thread = document.getElementById("lit-stream-thread");
+            var out = document.getElementById("lit-stream-answer");
+            var st = document.getElementById("lit-stream-status");
+            var spShare = document.getElementById("lit-stream-share");
+            var evRow = document.getElementById("lit-stream-evidence");
+            var entEl = document.getElementById("lit-stream-entities");
+            var citeH = document.getElementById("lit-stream-cite-h");
+            var citeOl = document.getElementById("lit-stream-cite-ol");
+            var relH = document.getElementById("lit-stream-rel-h");
+            var relUl = document.getElementById("lit-stream-related");
+            var kgRow = document.getElementById("lit-stream-kg");
+            var structWrap = document.getElementById("lit-stream-struct-wrap");
+            var agentWf = document.getElementById("lit-stream-agent-workflow");
+            var agentCh = document.getElementById("lit-stream-agent-charts");
+            var agentStruct = document.getElementById("lit-stream-agent-struct-wrap");
+            if (thread) thread.hidden = false;
+            if (spShare) { spShare.hidden = true; spShare.textContent = ""; }
+            if (out) out.textContent = "";
+            if (structWrap) { structWrap.innerHTML = ""; structWrap.hidden = true; }
+            if (agentWf) { agentWf.innerHTML = ""; agentWf.hidden = true; }
+            if (agentCh) { agentCh.innerHTML = ""; agentCh.hidden = true; }
+            if (agentStruct) { agentStruct.innerHTML = ""; agentStruct.hidden = true; }
+            renderSentenceEvidence([]);
+            if (st) st.textContent = "检索与构建上下文中…";
+            if (evRow) evRow.innerHTML = "";
+            if (entEl) { entEl.textContent = ""; entEl.hidden = true; }
+            if (citeH) citeH.hidden = true;
+            if (citeOl) { citeOl.innerHTML = ""; citeOl.hidden = true; }
+            updateStreamCitePdfUI([]);
+            if (relH) relH.hidden = true;
+            if (relUl) relUl.innerHTML = "";
+            if (kgRow) { kgRow.innerHTML = ""; kgRow.hidden = true; }
+            if (thread && scrollEl && q) {
+                var userRow = document.createElement("div");
+                userRow.className = "lit-msg lit-msg-user";
+                var bub = document.createElement("div");
+                bub.className = "lit-bubble lit-bubble-user";
+                bub.textContent = q;
+                userRow.appendChild(bub);
+                scrollEl.insertBefore(userRow, thread);
+            }
+            scrollBottom();
+            var sf2 = document.getElementById("lit-rag-filter-form");
+            var ymn = sf2 && sf2.querySelector('input[name="year_min"]') ? sf2.querySelector('input[name="year_min"]').value : "";
+            var ymx = sf2 && sf2.querySelector('input[name="year_max"]') ? sf2.querySelector('input[name="year_max"]').value : "";
+            var topic = sf2 && sf2.querySelector('input[name="topic"]') ? sf2.querySelector('input[name="topic"]').value : "";
+            var mode = modeHidden ? modeHidden.value : "qa";
+            fetch(streamApi, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ query: q, year_min: ymn || null, year_max: ymx || null, topic: topic, mode: mode })
+            }).then(function (res) {
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                var reader = res.body.getReader();
+                var dec = new TextDecoder();
+                var buf = "";
+                function handleEventData(raw) {
+                    try { var msg = JSON.parse(raw); } catch (e) { return; }
+                    if (msg.type === "meta") {
+                        if ("gene" in msg) streamMeta.gene = msg.gene;
+                        if (msg.citations && msg.citations.length) streamMeta.citations = msg.citations;
+                        if (msg.confidence != null) streamMeta.confidence = msg.confidence;
+                        if (msg.evidence_level) streamMeta.evidence_level = msg.evidence_level;
+                        if (msg.related_literature) streamMeta.related = msg.related_literature;
+                        if (msg.kg_species_hint) streamMeta.kg_species_hint = msg.kg_species_hint;
+                        setKgHref(streamMeta);
+                        if (evRow) {
+                            var bits = [];
+                            if (msg.dynamic_agent) bits.push('<span class="lit-rag-badge lit-rag-badge-soft">动态 Agent</span>');
+                            if (msg.agent_mode) bits.push('<span class="lit-rag-badge">科研 Agent</span>');
+                            if (msg.evidence_level) bits.push('<span class="lit-rag-badge">证据等级：' + esc(msg.evidence_level) + "</span>");
+                            if (msg.confidence != null) bits.push('<span class="lit-rag-badge lit-rag-badge-soft">可信度 ≈ ' + esc(String(msg.confidence)) + "</span>");
+                            if (msg.vector_rag_used) bits.push('<span class="lit-rag-badge lit-rag-badge-soft">向量 RAG</span>');
+                            evRow.innerHTML = bits.join(" ");
+                        }
+                        if (entEl && (msg.keywords || msg.genes || msg.pathway_hints || msg.related_genes_derived)) {
+                            var eb = [];
+                            if (msg.keywords || msg.genes) {
+                                eb.push("<strong>关键词 / 实体：</strong>" + esc((msg.keywords || []).concat(msg.genes || []).filter(Boolean).join(", ")));
+                            }
+                            if (msg.pathway_hints && msg.pathway_hints.length) {
+                                eb.push("<strong>通路/主题提示：</strong>" + esc(msg.pathway_hints.join(" · ")));
+                            }
+                            if (msg.related_genes_derived && msg.related_genes_derived.length) {
+                                eb.push("<strong>跨文献基因：</strong>" + esc(msg.related_genes_derived.join(", ")));
+                            }
+                            entEl.innerHTML = eb.join("<br>");
+                            entEl.hidden = false;
+                        }
+                        if (msg.error && msg.blocks && msg.blocks[0] && out) {
+                            out.textContent = msg.blocks[0].answer || "无结果";
+                        }
+                        if (citeOl && msg.citations && msg.citations.length) {
+                            citeOl.innerHTML = citeOlHtml(msg.citations);
+                            citeOl.hidden = false;
+                            if (citeH) citeH.hidden = false;
+                        }
+                        renderSentenceEvidence(msg.sentence_evidence || []);
+                        if (relUl && msg.related_literature && msg.related_literature.length) {
+                            relUl.innerHTML = relatedHtml(msg.related_literature);
+                            if (relH) relH.hidden = false;
+                        }
+                        if (kgRow && (msg.kg_species_hint || msg.gene)) {
+                            var qs = [];
+                            if (msg.kg_species_hint) qs.push("species=" + encodeURIComponent(msg.kg_species_hint));
+                            if (msg.gene) qs.push("gene=" + encodeURIComponent(msg.gene));
+                            kgRow.innerHTML = '<a class="lit-rag-btn-outline" href="' + esc(kgBase + (qs.length ? "?" + qs.join("&") : "")) + '">在知识图谱中探索关联</a>';
+                            kgRow.hidden = false;
+                        }
+                        var awf = document.getElementById("lit-stream-agent-workflow");
+                        var ach = document.getElementById("lit-stream-agent-charts");
+                        if (msg.workflow_steps && awf) {
+                            awf.innerHTML = renderWorkflow(msg.workflow_steps);
+                            awf.hidden = false;
+                        }
+                        if (msg.agent_charts && ach) {
+                            ach.innerHTML = renderAgentCharts(msg.agent_charts);
+                            ach.hidden = !String(ach.innerHTML || "").trim();
+                        }
+                        updateStreamCitePdfUI(streamMeta.citations || []);
+                    } else if (msg.type === "token" && msg.t && out) {
+                        out.textContent += msg.t;
+                        if (st) st.textContent = "生成中（仅基于检索摘录）…";
+                        scrollBottom();
+                    } else if (msg.type === "structured" && msg.sections) {
+                        if (msg.report_kind === "agent" || msg.sections.background) {
+                            var asw = document.getElementById("lit-stream-agent-struct-wrap");
+                            if (asw) {
+                                var ah = formatAgentReportSections(msg.sections);
+                                if (ah) { asw.innerHTML = ah; asw.hidden = false; }
+                            }
+                        } else {
+                            var sw = document.getElementById("lit-stream-struct-wrap");
+                            if (sw) {
+                                var html = formatStructuredSections(msg.sections);
+                                if (html) { sw.innerHTML = html; sw.hidden = false; }
+                            }
+                        }
+                        scrollBottom();
+                    } else if (msg.type === "fallback" && msg.text && out) {
+                        out.textContent = msg.text;
+                        scrollBottom();
+                    } else if (msg.type === "error" && st) {
+                        st.textContent = "错误：" + (msg.message || "");
+                    } else if (msg.type === "done" && st) {
+                        var note = msg.note ? (" " + msg.note) : "";
+                        st.textContent = (msg.llm ? "大模型" : "摘录") + (msg.validate_ok ? " 已完成。" : " 已结束。") + note;
+                        var sw2 = document.getElementById("lit-stream-struct-wrap");
+                        if (!msg.agent_mode && sw2 && msg.structured && (!sw2.innerHTML || !String(sw2.innerHTML).trim())) {
+                            var h = formatStructuredSections(msg.structured);
+                            if (h) { sw2.innerHTML = h; sw2.hidden = false; }
+                        }
+                        var asw2 = document.getElementById("lit-stream-agent-struct-wrap");
+                        if (asw2 && msg.structured && msg.agent_mode && (!asw2.innerHTML || !String(asw2.innerHTML).trim())) {
+                            var ah2 = formatAgentReportSections(msg.structured);
+                            if (ah2) { asw2.innerHTML = ah2; asw2.hidden = false; }
+                        }
+                        if (out && streamQ && out.textContent && out.textContent.trim().length > 2) {
+                            postShare({
+                                query: streamQ,
+                                answer: out.textContent,
+                                citations: streamMeta.citations || [],
+                                gene: streamMeta.gene,
+                                llm_used: !!msg.llm
+                            }).then(function (d) { renderShareLine(spShare, d); scrollBottom(); refreshResearchPanel(); }).catch(function () {});
+                        } else {
+                            refreshResearchPanel();
+                        }
+                        scrollBottom();
+                    }
+                }
+                function flushBuf() {
+                    var sep;
+                    while ((sep = buf.indexOf("\n\n")) >= 0) {
+                        var block = buf.slice(0, sep).trim();
+                        buf = buf.slice(sep + 2);
+                        var lines = block.split("\n");
+                        for (var i = 0; i < lines.length; i++) {
+                            var line = lines[i].trim();
+                            if (line.indexOf("data:") !== 0) continue;
+                            handleEventData(line.slice(5).trim());
+                        }
+                    }
+                }
+                function pump() {
+                    return reader.read().then(function (chunk) {
+                        if (chunk.value) buf += dec.decode(chunk.value, { stream: !chunk.done });
+                        if (chunk.done) { flushBuf(); return; }
+                        flushBuf();
+                        return pump();
+                    });
+                }
+                return pump();
+            }).catch(function (e) {
+                if (st) st.textContent = "请求失败：" + (e && e.message ? e.message : String(e));
+            });
+        });
+    }
+
+    var pageBtn = document.getElementById("lit-page-share-btn");
+    var pageOut = document.getElementById("lit-page-share-out");
+    var pagePayload = document.getElementById("lit-page-share-payload");
+    if (pageBtn && pagePayload) {
+        pageBtn.addEventListener("click", function () {
+            var data;
+            try { data = JSON.parse(pagePayload.textContent); } catch (e) { return; }
+            var blocks = data.blocks || [];
+            if (!blocks.length) return;
+            var b = blocks[0];
+            pageOut.textContent = "保存中…";
+            postShare({
+                query: data.query || "",
+                answer: b.answer || "",
+                citations: b.citations || [],
+                gene: b.gene || null,
+                llm_used: !!b.llm_used
+            }).then(function (d) {
+                pageOut.textContent = "";
+                renderShareLine(pageOut, d);
+            }).catch(function (err) {
+                pageOut.textContent = "保存失败：" + (err && err.message ? err.message : String(err));
+            });
+        });
+    }
+    {% if query %}
+    pushRecent({{ query|tojson }});
+    refreshResearchPanel();
+    {% endif %}
+    {% if query and answer_blocks %}
+    setKgHref({ gene: {{ (answer_blocks[0].gene or '')|tojson }}, kg_species_hint: {{ (answer_blocks[0].kg_species_hint or '')|tojson }} });
+    {% else %}
+    setKgHref({});
+    {% endif %}
+    if (scrollEl) {
+        scrollEl.addEventListener("click", function (e) {
+            var t = e.target;
+            if (!t || !t.closest) return;
+            var btn = t.closest(".lit-block-cite-pdf-btn");
+            if (!btn) return;
+            var note = btn.nextElementSibling;
+            var raw = btn.getAttribute("data-liter-ids");
+            var ids = [];
+            try { ids = JSON.parse(raw || "[]"); } catch (err) { return; }
+            litDownloadPdfBatch(ids, note, btn);
+        });
+    }
+})();
+</script>
+{% endblock %}

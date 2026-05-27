@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 260" width="960" height="260">
+  <defs>
+    <marker id="ac" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#000"/>
+    </marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <text x="480" y="32" text-anchor="middle" fill="#000" font-size="16" font-family="Microsoft YaHei,sans-serif" font-weight="700">植物 U-box 数据库 — 核心三层（简化）</text>
+  <text x="480" y="52" text-anchor="middle" fill="#000" font-size="10" font-family="Consolas,monospace">Browser → Flask app.py → SQLite ubox.db</text>
+
+  <rect x="48" y="95" width="200" height="100" rx="10" fill="#fff" stroke="#000" stroke-width="2.5"/>
+  <text x="148" y="138" text-anchor="middle" fill="#000" font-size="14" font-family="Microsoft YaHei,sans-serif" font-weight="700">浏览器</text>
+  <text x="148" y="162" text-anchor="middle" fill="#000" font-size="10" font-family="Microsoft YaHei,sans-serif">HTML / CSS / JS</text>
+
+  <line x1="248" y1="145" x2="318" y2="145" stroke="#000" stroke-width="2.5" marker-end="url(#ac)"/>
+
+  <rect x="318" y="85" width="260" height="120" rx="10" fill="#fff" stroke="#000" stroke-width="2.5"/>
+  <text x="448" y="128" text-anchor="middle" fill="#000" font-size="14" font-family="Microsoft YaHei,sans-serif" font-weight="700">Flask 服务端</text>
+  <text x="448" y="152" text-anchor="middle" fill="#000" font-size="11" font-family="Consolas,monospace">app.py</text>
+  <text x="448" y="174" text-anchor="middle" fill="#000" font-size="9" font-family="Microsoft YaHei,sans-serif">路由 · 模板 · Session</text>
+
+  <line x1="578" y1="145" x2="648" y2="145" stroke="#000" stroke-width="2.5" marker-end="url(#ac)"/>
+
+  <rect x="648" y="85" width="270" height="120" rx="10" fill="#fff" stroke="#000" stroke-width="2.5"/>
+  <text x="783" y="128" text-anchor="middle" fill="#000" font-size="14" font-family="Microsoft YaHei,sans-serif" font-weight="700">SQLite</text>
+  <text x="783" y="152" text-anchor="middle" fill="#000" font-size="11" font-family="Consolas,monospace">ubox.db</text>
+  <text x="783" y="174" text-anchor="middle" fill="#000" font-size="8.5" font-family="Consolas,monospace">ubox_genes + users + jobs + …</text>
+
+  <text x="480" y="238" text-anchor="middle" fill="#000" font-size="9" font-family="Microsoft YaHei,sans-serif">完整表名见 system_flowchart.svg 或运行 gen_flowchart_svg.py</text>
+</svg>

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ (article.title or "文献")[:72] }}{% if article.title and article.title|length > 72 %}…{% endif %} · 文献{% endblock %}
+{% block container_class %} lit-rag-page lit-lit-detail-page{% endblock %}
+{% block content %}
+<div class="lit-rag-shell lit-lit-detail-shell">
+    <nav class="lit-lit-detail-back"><a class="lit-rag-btn-outline" href="{{ url_for('literature_qa') }}">← 返回文献问答</a></nav>
+    <article class="lit-lit-detail-article">
+        <header class="lit-lit-detail-header">
+            <p class="lit-rag-kicker">本地 ID {{ article.id }} · {{ article.source or "" }}</p>
+            <h1 class="lit-lit-detail-title">{{ article.title or "（无标题）" }}</h1>
+            <p class="lit-lit-detail-meta">
+                {% if article.journal %}<span>{{ article.journal }}</span>{% endif %}
+                {% if article.pub_year %}<span>{{ article.pub_year }}</span>{% endif %}
+                {% if article.pub_date %}<span>{{ article.pub_date }}</span>{% endif %}
+            </p>
+            <div class="lit-lit-detail-links">
+                <a class="lit-rag-btn-outline" href="{{ url_for('literature_download_pdf', liter_id=article.id) }}">下载 PDF</a>
+                {% if pubmed_url %}<a class="lit-rag-btn-outline" href="{{ pubmed_url }}" target="_blank" rel="noopener">PubMed</a>{% endif %}
+                {% if doi_url %}<a class="lit-rag-btn-outline" href="{{ doi_url }}" target="_blank" rel="noopener">DOI</a>{% endif %}
+                {% if article.url %}<a class="lit-rag-btn-outline" href="{{ article.url }}" target="_blank" rel="noopener">原文链接</a>{% endif %}
+            </div>
+        </header>
+        {% if article.abstract_text %}
+        <section class="lit-lit-detail-section">
+            <h2 class="lit-rag-subh">摘要</h2>
+            <div class="lit-lit-detail-body">{{ article.abstract_text }}</div>
+        </section>
+        {% endif %}
+        {% if article.get('pdf_extracted_text') %}
+        <section class="lit-lit-detail-section">
+            <h2 class="lit-rag-subh">PDF 摘录（入库文本）</h2>
+            <div class="lit-lit-detail-body lit-lit-detail-pdf">{{ article.pdf_extracted_text }}</div>
+        </section>
+        {% endif %}
+        <footer class="lit-lit-detail-footer">
+            <span class="lit-rag-cite-meta">抓取时间 {{ article.fetched_at or "—" }} · external_id {{ article.external_id or "—" }}</span>
+        </footer>
+    </article>
+</div>
+{% endblock %}

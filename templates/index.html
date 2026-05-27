@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+{% block title %}基因数据 - 植物 U-box 蛋白综合信息数据库{% endblock %}
+{% block extra_head %}<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>{% endblock %}
+{% block content %}
+        {% set job_status_zh = {'queued': '排队中', 'running': '运行中', 'completed': '已完成', 'failed': '失败'} %}
+        <header class="section section-compact">
+            <h1>基因数据</h1>
+            <p class="note">全库检索与筛选；表格支持勾选后加入「定制基因集」（保存在本机浏览器）。</p>
+            {% if username %}
+                <p class="note">已登录：{{ username }}（{{ role }}）</p>
+            {% endif %}
+            <nav class="sub-tabs home-subtabs" aria-label="本页锚点">
+                <a class="sub-tab" href="#home-kpis">数据概览</a>
+                <a class="sub-tab" href="#home-charts">图表</a>
+                <a class="sub-tab" href="#home-filters">筛选</a>
+                {% if can_edit %}
+                    <a class="sub-tab" href="#home-upload">数据导入</a>
+                {% endif %}
+                <a class="sub-tab" href="#home-result">结果表</a>
+                <a class="sub-tab" href="{{ url_for('account_center') }}">用户中心</a>
+                {% if is_admin %}
+                    <a class="sub-tab" href="#home-upload">数据导入</a>
+                {% endif %}
+            </nav>
+        </header>
+
+        <section class="kpi-grid" id="home-kpis">
+            <article class="kpi-card">
+                <p class="kpi-label">基因条目</p>
+                <p class="kpi-value">{{ total_genes }}</p>
+            </article>
+            <article class="kpi-card">
+                <p class="kpi-label">物种数</p>
+                <p class="kpi-value">{{ total_species }}</p>
+            </article>
+            <article class="kpi-card">
+                <p class="kpi-label">分析任务完成率</p>
+                <p class="kpi-value">
+                    {% if total_jobs > 0 %}
+                        {{ (completed_jobs * 100 // total_jobs) }}%
+                    {% else %}
+                        0%
+                    {% endif %}
+                </p>
+            </article>
+        </section>
+
+        <section class="dashboard-grid" id="home-charts">
+            <article class="section chart-panel">
+                <h2 class="section-title">物种分布（环图）</h2>
+                <canvas id="speciesPie"></canvas>
+            </article>
+            <article class="section">
+                <h2 class="section-title">近期分析任务</h2>
+                <ul class="status-list">
+                    {% for j in recent_jobs %}
+                        <li>
+                            <span>#{{ j['id'] }} {{ j['tool'] }}</span>
+                            <span class="status-badge status-{{ j['status'] }}">{{ job_status_zh.get(j['status'], j['status']) }}</span>
+                        </li>
+                    {% else %}
+                        <li><span>尚无分析任务</span><span class="status-badge">—</span></li>
+                    {% endfor %}
+                </ul>
+            </article>
+        </section>
+
+        {% if request.args.get('msg') %}
+            <p class="flash" role="status" aria-live="polite">{{ request.args.get('msg') }}</p>
+        {% endif %}
+
+        <div id="homePanels" class="panel-stack">
+        <section class="section home-panel section-compact" data-panel="filters" id="home-filters">
+            <div class="section-head">
+                <h2 class="section-title">筛选与检索</h2>
+                <button type="button" class="drag-handle" title="拖拽调整区块顺序">⠿ 排序</button>
+            </div>
+            <div class="quick-filters" aria-label="快捷筛选">
+                <a class="chip" href="{{ url_for('index') }}">全部</a>
+                {% for sp in species_options[:5] %}
+                    <a class="chip" href="{{ url_for('index', species=sp) }}">{{ sp }}</a>
+                {% endfor %}
+            </div>
+            {% include "_home_filters_form.html" %}
+        </section>
+
+        {% if is_admin %}
+            <section class="section home-panel section-compact" data-panel="upload" id="home-upload">
+                <div class="section-head">
+                    <h2 class="section-title">数据导入</h2>
+                    <button type="button" class="drag-handle" title="拖拽排序">⠿ 拖拽</button>
+                </div>
+                <details>
+                    <summary>展开：批量导入与数据维护</summary>
+                    <form class="upload" method="post" action="{{ url_for('upload_csv') }}" enctype="multipart/form-data">
+                        <label>批量上传CSV/Excel（含表头）:</label>
+                        <input type="file" name="data_file" accept=".csv,.xlsx">
+                        <button type="submit" formaction="{{ url_for('upload_preview') }}" data-loading-text="预检查中...">先预检查</button>
+                        <button type="submit" data-loading-text="入库中...">上传并入库</button>
+                        <a class="btn-link" href="{{ url_for('download_import_template_csv') }}">下载CSV模板</a>
+                        <a class="btn-link" href="{{ url_for('download_import_template_xlsx') }}">下载可回导Excel</a>
+                    </form>
+                    <form class="upload" method="post" action="{{ url_for('upload_csv') }}">
+                        <label>站内缺失数据修复（联网）:</label>
+                        <button type="submit" formaction="{{ url_for('upload_preview') }}" data-loading-text="回填处理中...">联网查找并回填缺失字段（含前后缺失率）</button>
+                    </form>
+                </details>
+            </section>
+        {% elif username %}
+            <section class="section home-panel section-compact" id="home-upload-note">
+                <div class="section-head">
+                    <h2 class="section-title">数据导入</h2>
+                </div>
+                <p class="note">当前账号无管理员权限；批量导入、预检与模板下载仅管理员可用。</p>
+            </section>
+        {% endif %}
+
+        <section class="section home-panel" data-panel="result" id="home-result">
+            <div class="section-head">
+                <h2 class="section-title">检索结果</h2>
+                <button type="button" class="drag-handle" title="拖拽调整区块顺序">⠿ 排序</button>
+                <button type="button" class="copy-btn" id="home-add-wb">加入定制基因集</button>
+                <p class="note">第 {{ page }} / {{ total_pages }} 页，本页第 {{ page_start }}–{{ page_end }} 条，共 {{ total_rows }} 条；排序在服务端对全库生效。</p>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col" title="加入定制基因集"><input type="checkbox" id="home-select-all" aria-label="全选本页"></th>
+                            <th>基因 ID</th>
+                            <th>基因名称</th>
+                            <th>物种</th>
+                            <th>染色体</th>
+                            <th>起始</th>
+                            <th>终止</th>
+                            <th>链</th>
+                            <th>蛋白长度</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for r in rows %}
+                        <tr>
+                            <td><input type="checkbox" class="home-gene-cb" data-id="{{ r['id'] }}" data-gene-id="{{ r['gene_id']|e }}" data-gene-name="{{ (r['gene_name'] or '')|e }}" data-species="{{ (r['species'] or '')|e }}" aria-label="选择 {{ r['gene_id']|e }}"></td>
+                            <td><a href="{{ url_for('gene_detail', gene_pk=r['id']) }}">{{ r['gene_id'] }}</a></td>
+                            <td>{{ r['gene_name'] or "-" }}</td>
+                            <td>{{ r['species'] or "-" }}</td>
+                            <td>{{ r['chromosome'] or "-" }}</td>
+                            <td>{{ r['start_pos'] or "-" }}</td>
+                            <td>{{ r['end_pos'] or "-" }}</td>
+                            <td>{{ r['strand'] or "-" }}</td>
+                            <td>{{ r['protein_length'] or "-" }}</td>
+                            <td><button type="button" class="copy-btn" data-gene="{{ r['gene_id'] }}">复制ID</button></td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="10">没有符合条件的记录，请放宽或修改筛选后重试。</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% include "_home_pager.html" %}
+        </section>
+        </div>
+{% endblock %}
+{% block extra_script %}
+<script>
+    (function () {
+        const table = document.querySelector(".table-wrap table");
+        if (!table) return;
+        const selAll = document.getElementById("home-select-all");
+        const addWb = document.getElementById("home-add-wb");
+        if (selAll) {
+            selAll.addEventListener("change", () => {
+                document.querySelectorAll(".home-gene-cb").forEach((cb) => {
+                    cb.checked = selAll.checked;
+                });
+            });
+        }
+        if (addWb && typeof UboxWorkbench !== "undefined") {
+            addWb.addEventListener("click", () => {
+                const items = [];
+                document.querySelectorAll(".home-gene-cb:checked").forEach((cb) => {
+                    items.push({
+                        id: Number(cb.getAttribute("data-id")),
+                        gene_id: cb.getAttribute("data-gene-id") || "",
+                        gene_name: cb.getAttribute("data-gene-name") || "",
+                        species: cb.getAttribute("data-species") || "",
+                    });
+                });
+                if (!items.length) {
+                    alert("请先勾选表格中的基因，再点击加入定制基因集。");
+                    return;
+                }
+                UboxWorkbench.addMany(items);
+                addWb.textContent = "已加入 " + items.length + " 条";
+                setTimeout(() => {
+                    addWb.textContent = "加入定制基因集";
+                }, 1400);
+                document.querySelectorAll(".home-gene-cb").forEach((cb) => {
+                    cb.checked = false;
+                });
+                if (selAll) selAll.checked = false;
+            });
+        }
+
+        table.addEventListener("click", async (e) => {
+            const btn = e.target.closest(".copy-btn");
+            if (!btn || btn.id === "home-add-wb") return;
+            const gene = btn.getAttribute("data-gene");
+            if (!gene) return;
+            try {
+                await navigator.clipboard.writeText(gene);
+                const old = btn.textContent;
+                btn.textContent = "已复制";
+                setTimeout(() => (btn.textContent = old), 900);
+            } catch {
+                btn.textContent = "复制失败";
+                setTimeout(() => (btn.textContent = "复制ID"), 900);
+            }
+        });
+    })();
+
+    (function () {
+        const forms = document.querySelectorAll("form");
+        forms.forEach((form) => {
+            form.addEventListener("submit", (e) => {
+                const btn = e.submitter;
+                if (!btn) return;
+                const loading = btn.getAttribute("data-loading-text");
+                if (!loading) return;
+                btn.dataset.oldText = btn.textContent || "";
+                btn.textContent = loading;
+                btn.disabled = true;
+            });
+        });
+    })();
+
+    (function () {
+        const labels = [{% for s in species_distribution %}"{{ s['species'] }}"{% if not loop.last %}, {% endif %}{% endfor %}];
+        const values = [{% for s in species_distribution %}{{ s['n'] }}{% if not loop.last %}, {% endif %}{% endfor %}];
+        const pie = document.getElementById("speciesPie");
+        if (!pie || !labels.length) return;
+        let pieChart;
+        function renderPie() {
+            if (pieChart) pieChart.destroy();
+            const palette = getAccentPalette();
+            pieChart = new Chart(pie, {
+                type: "doughnut",
+                data: {
+                    labels,
+                    datasets: [{
+                        data: values,
+                        backgroundColor: labels.map((_, i) => palette[i % palette.length]),
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    plugins: { legend: { position: "bottom" } },
+                    cutout: "62%"
+                }
+            });
+        }
+        renderPie();
+        document.addEventListener("theme-changed", renderPie);
+    })();
+
+    (function () {
+        const container = document.getElementById("homePanels");
+        if (!container) return;
+        const panels = Array.from(container.querySelectorAll(".home-panel"));
+        const key = "home_panel_order_v1";
+        let dragging = null;
+
+        function applyOrder() {
+            try {
+                const order = JSON.parse(localStorage.getItem(key) || "[]");
+                if (!Array.isArray(order)) return;
+                order.forEach((id) => {
+                    const node = container.querySelector(`.home-panel[data-panel="${id}"]`);
+                    if (node) container.appendChild(node);
+                });
+            } catch {
+                // ignore invalid local storage
+            }
+        }
+
+        function saveOrder() {
+            const order = Array.from(container.querySelectorAll(".home-panel")).map(
+                (el) => el.getAttribute("data-panel")
+            );
+            localStorage.setItem(key, JSON.stringify(order));
+        }
+
+        panels.forEach((panel) => {
+            panel.draggable = true;
+            panel.addEventListener("dragstart", () => {
+                dragging = panel;
+                panel.classList.add("panel-dragging");
+            });
+            panel.addEventListener("dragend", () => {
+                panel.classList.remove("panel-dragging");
+                dragging = null;
+                saveOrder();
+            });
+            panel.addEventListener("dragover", (e) => {
+                e.preventDefault();
+                if (!dragging || dragging === panel) return;
+                const rect = panel.getBoundingClientRect();
+                const after = e.clientY > rect.top + rect.height / 2;
+                if (after) {
+                    panel.after(dragging);
+                } else {
+                    panel.before(dragging);
+                }
+            });
+        });
+
+        applyOrder();
+    })();
+</script>
+{% endblock %}

@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% block title %}AlphaFold 结构报告 - 植物 U-box 蛋白综合信息数据库{% endblock %}
+{% block extra_head %}
+{% if structure and structure.viewer_available %}
+<script src="https://3Dmol.org/build/3Dmol-min.js"></script>
+{% endif %}
+{% endblock %}
+{% block content %}
+{% set p = summary['predicted_plddt'] %}
+{% set job_status_zh = {'queued': '排队中', 'running': '运行中', 'completed': '已完成', 'failed': '失败'} %}
+<section class="section section-compact af-report-top">
+    <p class="detail-breadcrumb"><a href="{{ url_for('integrations') }}">← AlphaFold 任务中心</a></p>
+</section>
+
+<section class="section topic-banner intro-hero af-report-hero">
+    <div class="detail-hero-main">
+        <div class="detail-title-row">
+            <span class="detail-badge">结构报告</span>
+            <span class="detail-badge detail-badge-soft">#{{ job['id'] }}</span>
+            <span class="af-status-pill af-status-{{ job['status'] }}">{{ job_status_zh.get(job['status'], job['status']) }}</span>
+            {% if structure and structure.viewer_available %}
+            <span class="detail-badge detail-badge-soft">3D 已加载</span>
+            {% endif %}
+        </div>
+        <h1>{{ job['input_value'][:100] }}{% if job['input_value']|length > 100 %}…{% endif %}</h1>
+        <p>模型 <strong>{{ summary['model'] }}</strong> · 长度 <strong>{{ summary['sequence_length'] }}</strong> · 链模式 {{ summary['chain_mode'] }}{% if structure and structure.uniprot_id %} · UniProt <strong>{{ structure.uniprot_id }}</strong>{% endif %}</p>
+        <div class="af-plddt-bar-wrap" aria-label="预测置信度 pLDDT">
+            <div class="af-plddt-bar-label">
+                <span>本地估算 pLDDT</span>
+                <strong>{{ p }}</strong>
+            </div>
+            <div class="af-plddt-bar" role="progressbar" aria-valuenow="{{ p }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="af-plddt-fill {% if p >= 90 %}af-plddt-high{% elif p >= 70 %}af-plddt-mid{% else %}af-plddt-low{% endif %}" style="width: {{ p if p <= 100 else 100 }}%;"></div>
+            </div>
+            {% if structure and structure.afdb_plddt %}
+            <p class="note af-plddt-afdb">AlphaFold DB 平均 pLDDT≈{{ structure.afdb_plddt }}</p>
+            {% endif %}
+        </div>
+        <div class="entry-inline-links af-report-actions">
+            {% if structure and structure.viewer_available %}
+            <a href="#af-structure-viewer" class="af-btn-primary">查看 3D 结构</a>
+            {% endif %}
+            <button type="button" class="copy-btn" id="af-copy-citation" data-copy="{{ citation }}">复制引用</button>
+            <a href="{{ url_for('alphafold_report_json', job_id=job['id']) }}" target="_blank" rel="noopener">JSON</a>
+            <a href="{{ url_for('alphafold_report_csv', job_id=job['id']) }}">CSV</a>
+        </div>
+    </div>
+    <div class="detail-mini topic-highlight-card af-quality-card">
+        <span>置信度解读</span>
+        {% if p >= 90 %}
+            <div class="af-quality-pill af-plddt-high">非常高置信度</div>
+            <p class="note af-quality-note">通常适合直接用于结构功能推断与配图。</p>
+        {% elif p >= 70 %}
+            <div class="af-quality-pill af-plddt-mid">中高置信度</div>
+            <p class="note af-quality-note">整体折叠可信，局部无序区仍建议谨慎解读。</p>
+        {% else %}
+            <div class="af-quality-pill af-plddt-low">需谨慎解读</div>
+            <p class="note af-quality-note">建议结合保守域、同源比对与实验验证。</p>
+        {% endif %}
+        <div class="mini-metrics af-mini-metrics">
+            <div><strong>{{ summary['template_mode'] }}</strong><span>模板模式</span></div>
+            <div><strong>{{ summary['region'] }}</strong><span>分析区域</span></div>
+            <div><strong>{{ summary['confidence'] }}</strong><span>confidence</span></div>
+        </div>
+    </div>
+</section>
+
+<section class="section af-report-layout">
+    <div class="af-report-main">
+        <section class="af-panel" id="af-structure-viewer">
+            <div class="section-head">
+                <div>
+                    <h2 class="section-title">三维结构</h2>
+                    <p class="note">坐标来自 EBI AlphaFold DB；本地任务摘要为演示数据。</p>
+                </div>
+            </div>
+            {% if structure and structure.viewer_available %}
+            <div class="af-viewer-shell">
+                <div class="af-viewer-toolbar" role="toolbar" aria-label="结构显示选项">
+                    <button type="button" class="af-view-btn is-active" data-style="cartoon">卡通</button>
+                    <button type="button" class="af-view-btn" data-style="stick">棍状</button>
+                    <button type="button" class="af-view-btn" data-style="surface">表面</button>
+                    <button type="button" class="af-view-btn" data-color="spectrum">光谱</button>
+                    <button type="button" class="af-view-btn" data-color="chain">链色</button>
+                    <button type="button" class="af-view-btn" id="af-view-reset">重置视角</button>
+                </div>
+                <div id="af-mol-viewer" class="af-mol-viewer" role="img" aria-label="蛋白质三维结构">
+                    <div class="af-viewer-loading" id="af-viewer-loading">正在加载结构…</div>
+                </div>
+                <p class="note af-viewer-meta">
+                    UniProt <strong>{{ structure.uniprot_id }}</strong>
+                    {% if structure.organism %} · {{ structure.organism }}{% endif %}
+                    · {{ structure.resolution_note }}
+                </p>
+                <div class="af-downloads">
+                    <a href="{{ structure.afdb_page_url }}" target="_blank" rel="noopener">AlphaFold DB 条目</a>
+                    <a href="{{ structure.pdb_url }}" target="_blank" rel="noopener">下载 PDB</a>
+                    <a href="{{ url_for('alphafold_structure_pdb', job_id=job['id']) }}">PDB 代理</a>
+                </div>
+            </div>
+            {% else %}
+            <div class="af-empty-state af-viewer-empty">
+                <strong>未能加载三维结构</strong>
+                <p class="note">{{ structure.resolution_note if structure else '无结构解析信息。' }}</p>
+                <p class="note">提交任务时在 params 中指定标准 accession，例如 <code>"uniprot_id": "Q9LUJ7"</code>（PUB13）。</p>
+            </div>
+            {% endif %}
+        </section>
+
+        <section class="af-panel">
+            <div class="section-head">
+                <h2 class="section-title">结果解读</h2>
+            </div>
+            <div class="detail-grid">
+                <article class="detail-item detail-item-wide">
+                    <span>一句话判断</span>
+                    <strong>{{ result_note }}</strong>
+                </article>
+                <article class="detail-item detail-item-wide">
+                    <span>结果摘要</span>
+                    <strong class="af-result-summary">{{ job['result_text'] or '暂无结果文本' }}</strong>
+                </article>
+            </div>
+        </section>
+
+        <section class="af-panel">
+            <div class="section-head">
+                <h2 class="section-title">参数与任务元信息</h2>
+            </div>
+            <div class="af-meta-table">
+                <div class="af-meta-row"><span>输入类型</span><strong>{{ job['input_type'] }}</strong></div>
+                <div class="af-meta-row"><span>提交者</span><strong>{{ job['created_by'] }}</strong></div>
+                <div class="af-meta-row"><span>创建时间</span><strong>{{ job['created_at'] }}</strong></div>
+                <div class="af-meta-row"><span>完成时间</span><strong>{{ job['finished_at'] or '—' }}</strong></div>
+                <div class="af-meta-row"><span>模型</span><strong>{{ summary['model'] }} · {{ summary['confidence'] }}</strong></div>
+            </div>
+            <details class="af-params-details">
+                <summary>原始 params JSON</summary>
+                <pre>{{ params_json }}</pre>
+            </details>
+        </section>
+    </div>
+
+    <aside class="af-report-aside">
+        <section class="af-aside-card">
+            <h3>结构解读提示</h3>
+            <ul class="af-tips-list">
+                <li><strong>高 pLDDT 区</strong>：核心折叠与保守结构域</li>
+                <li><strong>低 pLDDT 区</strong>：柔性尾部或无序片段</li>
+                <li><strong>演示 GO/KEGG</strong>：须与实验数据对照</li>
+                <li><strong>导出</strong>：JSON/CSV 可用于记录与汇报</li>
+            </ul>
+        </section>
+        <section class="af-aside-card">
+            <h3>推荐引用</h3>
+            <p class="af-citation-text" id="af-citation-text">{{ citation }}</p>
+            <button type="button" class="copy-btn af-copy-block" data-copy="{{ citation }}">复制引用</button>
+        </section>
+        <section class="af-aside-card">
+            <h3>分析备注</h3>
+            <textarea class="af-note-box" rows="5" placeholder="记录：关键结构域、低置信区间、后续实验计划…"></textarea>
+        </section>
+    </aside>
+</section>
+{% endblock %}
+{% block extra_script %}
+<script>
+(function () {
+    document.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const text = btn.getAttribute("data-copy") || "";
+            try {
+                await navigator.clipboard.writeText(text);
+                const prev = btn.textContent;
+                btn.textContent = "已复制";
+                setTimeout(() => { btn.textContent = prev; }, 1600);
+            } catch {
+                window.prompt("复制以下内容：", text);
+            }
+        });
+    });
+})();
+</script>
+{% if structure and structure.viewer_available %}
+<script>
+(function () {
+    var el = document.getElementById("af-mol-viewer");
+    var loading = document.getElementById("af-viewer-loading");
+    if (!el || typeof $3Dmol === "undefined") return;
+
+    var pdbUrl = {{ url_for('alphafold_structure_pdb', job_id=job['id']) | tojson }};
+    var viewer = $3Dmol.createViewer(el, { backgroundColor: "white" });
+    var currentStyle = "cartoon";
+    var currentColor = "spectrum";
+
+    function hideLoading() {
+        if (loading) loading.style.display = "none";
+    }
+
+    function applyStyle() {
+        viewer.setStyle({}, {});
+        var styleObj = {};
+        if (currentStyle === "cartoon") {
+            styleObj.cartoon = { color: currentColor };
+        } else if (currentStyle === "stick") {
+            styleObj.stick = { colorscheme: currentColor === "spectrum" ? "spectrum" : "chain" };
+        } else if (currentStyle === "surface") {
+            styleObj.cartoon = { color: currentColor, opacity: 0.35 };
+            styleObj.surface = { opacity: 0.65, colorscheme: currentColor === "spectrum" ? "spectrum" : "chain" };
+        }
+        viewer.setStyle({}, styleObj);
+        viewer.render();
+    }
+
+    var loadTimer = setTimeout(function () {
+        if (loading && loading.style.display !== "none") {
+            loading.textContent = "加载较慢，请稍候或从 AlphaFold DB 直接下载 PDB。";
+        }
+    }, 18000);
+
+    $3Dmol.download(pdbUrl, viewer, {}, function () {
+        clearTimeout(loadTimer);
+        applyStyle();
+        viewer.zoomTo();
+        viewer.render();
+        hideLoading();
+    });
+
+    document.querySelectorAll(".af-view-btn[data-style]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            document.querySelectorAll(".af-view-btn[data-style]").forEach(function (b) { b.classList.remove("is-active"); });
+            btn.classList.add("is-active");
+            currentStyle = btn.getAttribute("data-style");
+            applyStyle();
+        });
+    });
+    document.querySelectorAll(".af-view-btn[data-color]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            document.querySelectorAll(".af-view-btn[data-color]").forEach(function (b) { b.classList.remove("is-active"); });
+            btn.classList.add("is-active");
+            currentColor = btn.getAttribute("data-color");
+            applyStyle();
+        });
+    });
+    var resetBtn = document.getElementById("af-view-reset");
+    if (resetBtn) {
+        resetBtn.addEventListener("click", function () {
+            viewer.zoomTo();
+            viewer.render();
+        });
+    }
+})();
+</script>
+{% endif %}
+{% endblock %}

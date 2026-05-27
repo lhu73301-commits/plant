@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}本地知识图谱 - 植物 U-box 蛋白综合信息数据库{% endblock %}
+{% block extra_head %}
+<script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js" crossorigin="anonymous"></script>
+{% endblock %}
+{% block content %}
+<section class="section intro-hero">
+    <div class="detail-title-row">
+        <h1>本地知识图谱</h1>
+        <span class="detail-badge">离线 · SQLite</span>
+    </div>
+    <p class="note">节点与边全部从本站数据库即时生成：基因—物种—染色体来自 <code>ubox_genes</code>；基因—文献边来自本地 <code>literature_articles</code> 标题/摘要中与基因符号匹配的提及（无需联网抓取）。文献为空时可只做基因网络。</p>
+    {% if initial_species or initial_gene %}
+    <p class="note" style="margin-top:8px;">从文献发现页带入：{% if initial_species %}物种 <code>{{ initial_species }}</code>{% endif %}{% if initial_species and initial_gene %} · {% endif %}{% if initial_gene %}基因 <code>{{ initial_gene }}</code>{% endif %}（已预填左侧筛选）。</p>
+    {% endif %}
+</section>
+
+<section class="section kg-panel">
+    <div class="kg-toolbar">
+        <label>物种筛选
+            <select id="kg-species">
+                <option value="">全部物种</option>
+                {% for sp in species_list %}
+                <option value="{{ sp }}">{{ sp }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>基因上限 <input type="number" id="kg-max-genes" value="800" min="50" max="8000" step="50"></label>
+        <label>文献条数 <input type="number" id="kg-max-lit" value="300" min="0" max="2000" step="50"></label>
+        <label class="kg-inline-check"><input type="checkbox" id="kg-lit-on" checked> 连接文献节点</label>
+        <button type="button" id="kg-load" class="copy-btn">生成图谱</button>
+        <button type="button" id="kg-export" class="copy-btn">导出 JSON</button>
+        <span id="kg-stats" class="home-meta"></span>
+    </div>
+    <div id="kg-network" class="kg-canvas" role="img" aria-label="知识图谱网络"></div>
+    <p class="note kg-footnote">提示：节点过多时拖拽与物理布局可能较慢，可缩小物种范围或降低上限。滚轮缩放，拖拽画布平移。</p>
+</section>
+
+<script>
+(function () {
+    var net = null;
+    var lastPayload = null;
+    var box = document.getElementById("kg-network");
+    var statsEl = document.getElementById("kg-stats");
+
+    function opts() {
+        var base = {
+            nodes: {
+                shape: "dot",
+                size: 14,
+                font: { size: 13, face: "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" },
+                borderWidth: 1,
+                shadow: true
+            },
+            edges: {
+                width: 1,
+                smooth: { type: "continuous" },
+                font: { size: 11, align: "middle", strokeWidth: 0 },
+                arrows: { to: { enabled: true, scaleFactor: 0.45 } },
+                color: { inherit: "from" },
+                scaling: { min: 0.5, max: 2 }
+            },
+            physics: {
+                enabled: true,
+                stabilization: { iterations: 120 },
+                barnesHut: {
+                    gravitationalConstant: -2800,
+                    centralGravity: 0.18,
+                    springLength: 140,
+                    springConstant: 0.055,
+                    damping: 0.55
+                }
+            },
+            interaction: { hover: true, tooltipDelay: 120, navigationButtons: true, keyboard: true },
+            groups: {
+                species: { color: { background: "#bfdbfe", border: "#60a5fa", highlight: { background: "#93c5fd", border: "#2563eb" } } },
+                gene: { color: { background: "#fbcfe8", border: "#ec4899", highlight: { background: "#f9a8d4", border: "#db2777" } } },
+                chromosome: { color: { background: "#d9f99d", border: "#84cc16", highlight: { background: "#bef264", border: "#65a30d" } } },
+                literature: { color: { background: "#e9d5ff", border: "#a855f7", highlight: { background: "#ddd6fe", border: "#9333ea" } } }
+            }
+        };
+        if (document.documentElement.classList.contains("dark-mode") || document.body.classList.contains("dark-mode")) {
+            base.groups.species.color.background = "#1e3a5f";
+            base.groups.species.color.border = "#3b82f6";
+            base.groups.gene.color.background = "#4c1d40";
+            base.groups.gene.color.border = "#db2777";
+            base.groups.chromosome.color.background = "#365314";
+            base.groups.chromosome.color.border = "#84cc16";
+            base.groups.literature.color.background = "#4c1d6e";
+            base.groups.literature.color.border = "#a855f7";
+        }
+        return base;
+    }
+
+    function load() {
+        var species = document.getElementById("kg-species").value.trim();
+        var mg = parseInt(document.getElementById("kg-max-genes").value, 10) || 800;
+        var ml = parseInt(document.getElementById("kg-max-lit").value, 10);
+        if (isNaN(ml)) ml = 300;
+        var lit = document.getElementById("kg-lit-on").checked ? "1" : "0";
+        statsEl.textContent = "加载中…";
+        var q = new URLSearchParams();
+        if (species) q.set("species", species);
+        q.set("max_genes", String(mg));
+        q.set("max_literature", String(ml));
+        q.set("literature", lit);
+        fetch("{{ url_for('api_knowledge_graph') }}?" + q.toString())
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                lastPayload = data;
+                if (!data.nodes || !data.nodes.length) {
+                    statsEl.textContent = "无节点：请先导入基因数据或放宽筛选。";
+                    if (net) { net.destroy(); net = null; }
+                    return;
+                }
+                var nodes = new vis.DataSet(data.nodes);
+                var edges = new vis.DataSet(data.edges || []);
+                if (net) net.destroy();
+                net = new vis.Network(box, { nodes: nodes, edges: edges }, opts());
+                var s = data.stats || {};
+                statsEl.textContent = "节点 " + (s.total_nodes || 0) + " · 边 " + (s.total_edges || 0)
+                    + " · 基因 " + (s.genes || 0) + " · 文献扫描 " + (s.literature_scanned || 0);
+            })
+            .catch(function (e) {
+                statsEl.textContent = "加载失败：" + (e && e.message ? e.message : String(e));
+            });
+    }
+
+    document.getElementById("kg-load").addEventListener("click", load);
+    document.getElementById("kg-export").addEventListener("click", function () {
+        if (!lastPayload) {
+            alert("请先生成图谱");
+            return;
+        }
+        var blob = new Blob([JSON.stringify(lastPayload, null, 2)], { type: "application/json" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "ubox_knowledge_graph.json";
+        a.click();
+        URL.revokeObjectURL(a.href);
+    });
+
+    if (typeof vis !== "undefined") {
+        var initSpecies = {{ (initial_species or '')|tojson }};
+        var initGene = {{ (initial_gene or '')|tojson }};
+        var spSel = document.getElementById("kg-species");
+        if (initSpecies && spSel) {
+            for (var i = 0; i < spSel.options.length; i++) {
+                if (spSel.options[i].value === initSpecies) {
+                    spSel.selectedIndex = i;
+                    break;
+                }
+            }
+        }
+        if (initGene && statsEl) {
+            statsEl.textContent = "基因焦点（请在图中搜索节点）：" + initGene;
+        }
+        load();
+    }
+    else statsEl.textContent = "图谱库加载失败，请检查网络（仅需首次加载 vis-network CDN）。";
+})();
+</script>
+{% endblock %}

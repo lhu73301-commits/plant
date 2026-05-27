@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ gene['gene_id'] }} - 详情{% endblock %}
+{% block content %}
+        <header class="section section-compact detail-hero">
+            <div class="detail-hero-main">
+                <p class="detail-breadcrumb"><a href="{{ url_for('index') }}">返回检索页</a></p>
+                <div class="detail-title-row">
+                    <h1>{{ gene['gene_id'] }}</h1>
+                    <span class="detail-badge">{{ gene['gene_name'] or '未命名' }}</span>
+                    <span class="detail-badge detail-badge-soft">{{ gene['species'] or '未知物种' }}</span>
+                </div>
+                <div class="entry-inline-links">
+                    {% if can_favorite %}
+                        <form method="post" action="{{ url_for('toggle_favorite', gene_pk=gene['id']) }}">
+                            <button type="submit" class="copy-btn">{{ '取消收藏' if favorited else '收藏基因' }}</button>
+                        </form>
+                    {% endif %}
+                    {% if can_edit %}
+                        <form method="post" action="{{ url_for('delete_gene', gene_pk=gene['id']) }}" onsubmit="return confirm('确认删除该基因记录？');">
+                            <button type="submit" class="danger">删除该记录</button>
+                        </form>
+                    {% endif %}
+                    <form method="post" action="{{ url_for('submit_integration_job') }}">
+                        <input type="hidden" name="tool" value="alphafold">
+                        <input type="hidden" name="input_type" value="protein_sequence">
+                        <input type="hidden" name="input_value" value="{{ gene['protein_sequence'] or gene['gene_id'] }}">
+                        <input type="hidden" name="params" value='{"model":"AlphaFold3","confidence":"high","species":"{{ gene['species'] or 'Arabidopsis thaliana' }}"}'>
+                        <button type="submit" class="copy-btn">提交 AlphaFold 预测</button>
+                    </form>
+                    <button type="button" class="copy-btn" id="detail-wb-add">加入定制基因集</button>
+                </div>
+            </div>
+            <div class="detail-mini">
+                <span>AlphaFold 入口</span>
+                <strong>可基于当前蛋白序列快速提交结构预测任务，返回任务队列中的预测结果摘要。</strong>
+            </div>
+        </header>
+        {% if request.args.get('msg') %}
+            <p class="flash" role="status" aria-live="polite">{{ request.args.get('msg') }}</p>
+        {% endif %}
+
+        <section class="detail-layout">
+            <article class="section detail-main-card">
+                <h2 class="section-title">核心信息</h2>
+                <div class="detail-grid">
+                    <div class="detail-item"><span>基因名称</span><strong>{{ gene['gene_name'] or '-' }}</strong></div>
+                    <div class="detail-item"><span>染色体名称</span><strong>{{ gene['chromosome'] or '-' }}</strong></div>
+                    <div class="detail-item"><span>转录本名称</span><strong>{{ gene['gene_id'] or '-' }}</strong></div>
+                    <div class="detail-item"><span>物种名称</span><strong>{{ gene['species'] or '-' }}</strong></div>
+                    <div class="detail-item detail-item-wide"><span>功能描述</span><strong class="detail-text">{{ gene['description'] or '-' }}</strong></div>
+                </div>
+            </article>
+
+            <aside class="section detail-side-card">
+                <h2 class="section-title">坐标信息</h2>
+                <div class="detail-stack">
+                    <div class="detail-mini"><span>基因起始位点 (bp)</span><strong>{{ gene['start_pos'] or '-' }}</strong></div>
+                    <div class="detail-mini"><span>基因终止位点 (bp)</span><strong>{{ gene['end_pos'] or '-' }}</strong></div>
+                    <div class="detail-mini"><span>转录本起始位点 (bp)</span><strong>{{ gene['start_pos'] or '-' }}</strong></div>
+                    <div class="detail-mini"><span>转录本终止位点 (bp)</span><strong>{{ gene['end_pos'] or '-' }}</strong></div>
+                    <div class="detail-mini"><span>链方向</span><strong>{{ gene['strand'] or '-' }}</strong></div>
+                    <div class="detail-mini"><span>蛋白名称</span><strong>{{ gene['gene_name'] or gene['gene_id'] or '-' }}</strong></div>
+                </div>
+            </aside>
+        </section>
+{% endblock %}
+{% block extra_script %}
+<script>
+(function () {
+    var btn = document.getElementById("detail-wb-add");
+    if (!btn || typeof UboxWorkbench === "undefined") return;
+    btn.addEventListener("click", function () {
+        UboxWorkbench.add({
+            id: {{ gene["id"] | int }},
+            gene_id: {{ gene["gene_id"] | tojson }},
+            gene_name: {{ (gene["gene_name"] or "") | tojson }},
+            species: {{ (gene["species"] or "") | tojson }},
+        });
+        var old = btn.textContent;
+        btn.textContent = "已加入定制基因集";
+        setTimeout(function () { btn.textContent = old; }, 1200);
+    });
+})();
+</script>
+{% endblock %}

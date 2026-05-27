@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <text x="450" y="32" text-anchor="middle" fill="#000000" font-size="17" font-weight="bold" font-family="Microsoft YaHei,SimHei,sans-serif">基因数据 Excel 导入模板字段说明</text>
+  <text x="450" y="52" text-anchor="middle" fill="#333333" font-size="10" font-family="Consolas,monospace">与 app.py 中 download_import_template_xlsx / download_import_template_csv 表头及 parse_row() 映射一致</text>
+  <text x="450" y="68" text-anchor="middle" fill="#333333" font-size="10" font-family="Microsoft YaHei,sans-serif">工作表名：import_template · 示例行：PUBX1, Chr1, ATX0001-TR1, Arabidopsis thaliana, sample description, 1000, 2500, +</text>
+
+  <rect x="24" y="82" width="852" height="36" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+  <text x="140" y="106" text-anchor="middle" fill="#000000" font-size="12" font-weight="bold" font-family="Microsoft YaHei,sans-serif">Excel 列名（模板）</text>
+  <text x="300" y="106" text-anchor="middle" fill="#000000" font-size="12" font-weight="bold" font-family="Microsoft YaHei,sans-serif">数据库字段</text>
+  <text x="600" y="106" text-anchor="middle" fill="#000000" font-size="12" font-weight="bold" font-family="Microsoft YaHei,sans-serif">说明</text>
+  <line x1="220" y1="82" x2="220" y2="118" stroke="#000000" stroke-width="1.2"/>
+  <line x1="380" y1="82" x2="380" y2="118" stroke="#000000" stroke-width="1.2"/>
+
+  <rect x="24" y="118" width="852" height="54" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="36" y="152" fill="#000000" font-size="11" font-family="Consolas,monospace">Gene Name</text>
+  <text x="300" y="152" text-anchor="middle" fill="#000000" font-size="11" font-family="Consolas,monospace">gene_name</text>
+  <text x="392" y="134" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">基因或蛋白展示名称；可选。别名列：Protein Name、Peptide Name、Name。</text>
+  <line x1="220" y1="118" x2="220" y2="172" stroke="#000000" stroke-width="1"/>
+  <line x1="380" y1="118" x2="380" y2="172" stroke="#000000" stroke-width="1"/>
+  <rect x="24" y="172" width="852" height="54" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="36" y="206" fill="#000000" font-size="11" font-family="Consolas,monospace">Chromosome Name</text>
+  <text x="300" y="206" text-anchor="middle" fill="#000000" font-size="11" font-family="Consolas,monospace">chromosome</text>
+  <text x="392" y="188" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">染色体名称；可选。别名：Chromosome、Chr、chromosome_name。</text>
+  <line x1="220" y1="172" x2="220" y2="226" stroke="#000000" stroke-width="1"/>
+  <line x1="380" y1="172" x2="380" y2="226" stroke="#000000" stroke-width="1"/>
+  <rect x="24" y="226" width="852" height="54" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="36" y="260" fill="#000000" font-size="11" font-family="Consolas,monospace">Transcript Name</text>
+  <text x="300" y="260" text-anchor="middle" fill="#000000" font-size="11" font-family="Consolas,monospace">gene_id</text>
+  <text x="392" y="242" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">parse_row 中与 Gene ID、GeneID、Transcript ID、ID、locus_tag 等</text>
+  <text x="392" y="255" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">同映射为 gene_id；与 species 同时为上传有效行的必填项。</text>
+  <line x1="220" y1="226" x2="220" y2="280" stroke="#000000" stroke-width="1"/>
+  <line x1="380" y1="226" x2="380" y2="280" stroke="#000000" stroke-width="1"/>
+  <rect x="24" y="280" width="852" height="54" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="36" y="314" fill="#000000" font-size="11" font-family="Consolas,monospace">Organism Name</text>
+  <text x="300" y="314" text-anchor="middle" fill="#000000" font-size="11" font-family="Consolas,monospace">species</text>
+  <text x="392" y="296" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">物种名称（拉丁名等）；必填。别名：Species、Organism、species_name。</text>
+  <line x1="220" y1="280" x2="220" y2="334" stroke="#000000" stroke-width="1"/>
+  <line x1="380" y1="280" x2="380" y2="334" stroke="#000000" stroke-width="1"/>
+  <rect x="24" y="334" width="852" height="54" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="36" y="368" fill="#000000" font-size="11" font-family="Consolas,monospace">Description</text>
+  <text x="300" y="368" text-anchor="middle" fill="#000000" font-size="11" font-family="Consolas,monospace">description</text>
+  <text x="392" y="350" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">功能或注释文本；可选。别名：Function、Annotation。</text>
+  <line x1="220" y1="334" x2="220" y2="388" stroke="#000000" stroke-width="1"/>
+  <line x1="380" y1="334" x2="380" y2="388" stroke="#000000" stroke-width="1"/>
+  <rect x="24" y="388" width="852" height="54" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="36" y="422" fill="#000000" font-size="11" font-family="Consolas,monospace">Gene Start (bp)</text>
+  <text x="300" y="422" text-anchor="middle" fill="#000000" font-size="11" font-family="Consolas,monospace">start_pos</text>
+  <text x="392" y="404" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">起始碱基位置；整数，可空。别名：Transcript Start (bp)、start、Start。</text>
+  <line x1="220" y1="388" x2="220" y2="442" stroke="#000000" stroke-width="1"/>
+  <line x1="380" y1="388" x2="380" y2="442" stroke="#000000" stroke-width="1"/>
+  <rect x="24" y="442" width="852" height="54" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="36" y="476" fill="#000000" font-size="11" font-family="Consolas,monospace">Gene End (bp)</text>
+  <text x="300" y="476" text-anchor="middle" fill="#000000" font-size="11" font-family="Consolas,monospace">end_pos</text>
+  <text x="392" y="458" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">结束碱基位置；整数，可空。别名：Transcript End (bp)、end、End。</text>
+  <line x1="220" y1="442" x2="220" y2="496" stroke="#000000" stroke-width="1"/>
+  <line x1="380" y1="442" x2="380" y2="496" stroke="#000000" stroke-width="1"/>
+  <rect x="24" y="496" width="852" height="54" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="36" y="530" fill="#000000" font-size="11" font-family="Consolas,monospace">Strand</text>
+  <text x="300" y="530" text-anchor="middle" fill="#000000" font-size="11" font-family="Consolas,monospace">strand</text>
+  <text x="392" y="512" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">链向，如 +、−；可选。模板示例为 “+”。</text>
+  <line x1="220" y1="496" x2="220" y2="550" stroke="#000000" stroke-width="1"/>
+  <line x1="380" y1="496" x2="380" y2="550" stroke="#000000" stroke-width="1"/>
+
+  <text x="450" y="578" text-anchor="middle" fill="#000000" font-size="10" font-family="Microsoft YaHei,sans-serif">除上表列外，导入时尚可识别 PubMed ID、DNA/Protein Sequence、Subcellular location 等扩展列（见 parse_row）；未给出的元数据字段由程序写入默认值。</text>
+  <text x="450" y="596" text-anchor="middle" fill="#666666" font-size="9" font-family="Consolas,monospace">GET /templates/import.xlsx · GET /templates/import.csv</text>
+</svg>

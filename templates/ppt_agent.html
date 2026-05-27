@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}PPT Agent · Word 转演示文稿{% endblock %}
+{% block container_class %} ppt-agent-page{% endblock %}
+{% block content %}
+<div class="ppt-agent-shell">
+    <header class="ppt-agent-hero">
+        <div>
+            <p class="ppt-agent-kicker">Word → 总结 → PPT</p>
+            <h1>PPT Agent</h1>
+            <p class="ppt-agent-desc">上传 <strong>.docx</strong> 文档，自动提炼要点并生成 PowerPoint。启用大模型（<code>UBOX_LLM_ENABLED=1</code>）时由 AI 规划幻灯片结构；未启用时使用规则分段摘要。</p>
+            <p class="ppt-agent-status" role="status">{{ status_message }}</p>
+        </div>
+        <aside class="ppt-agent-hero-aside">
+            <div class="ppt-agent-stat">
+                <strong>{{ jobs|length }}</strong>
+                <span>最近任务</span>
+            </div>
+            {% if llm_enabled %}
+            <span class="ppt-agent-pill ppt-agent-pill-ok">LLM 已启用</span>
+            {% else %}
+            <span class="ppt-agent-pill">规则摘要模式</span>
+            {% endif %}
+        </aside>
+    </header>
+
+    {% if request.args.get('msg') %}
+    <div class="ppt-agent-flash" role="status">{{ request.args.get('msg') }}</div>
+    {% endif %}
+
+    {% if result and result.ok %}
+    <section class="ppt-agent-result section">
+        <div class="section-head">
+            <h2 class="section-title">生成成功</h2>
+        </div>
+        <article class="ppt-agent-result-card">
+            <h3>{{ result.deck_title }}</h3>
+            <p class="note">共 {{ result.slide_count }} 页 · {% if result.llm_used %}AI 规划{% else %}规则提炼{% endif %}</p>
+            {% if result.summary_text %}
+            <div class="ppt-agent-summary">
+                <span>内容摘要</span>
+                <p>{{ result.summary_text }}</p>
+            </div>
+            {% endif %}
+            <div class="ppt-agent-actions">
+                <a class="af-btn-primary" href="{{ url_for('ppt_agent_download', job_id=result.job_id) }}">下载 PPT</a>
+                <a href="{{ url_for('ppt_agent') }}">继续生成</a>
+            </div>
+            {% if result.outline and result.outline.get('slides') %}
+            <details class="af-params-details" open>
+                <summary>幻灯片大纲预览</summary>
+                <ol class="ppt-agent-outline">
+                    {% for s in result.outline.get('slides', []) %}
+                    <li>
+                        <strong>{{ s.get('title', '') }}</strong>
+                        <ul>
+                            {% for b in s.get('bullets', []) %}
+                            <li>{{ b }}</li>
+                            {% endfor %}
+                        </ul>
+                    </li>
+                    {% endfor %}
+                </ol>
+            </details>
+            {% endif %}
+        </article>
+    </section>
+    {% elif result and not result.ok %}
+    <section class="ppt-agent-result section ppt-agent-error">
+        <strong>生成失败：</strong> {{ result.error }}
+    </section>
+    {% endif %}
+
+    {% if can_edit %}
+    <section class="section" id="ppt-agent-upload">
+        <div class="section-head">
+            <h2 class="section-title">上传 Word 并生成</h2>
+            <p class="note">支持 .docx（Office 2007+）。旧版 .doc 请先在 Word 中另存为 .docx。</p>
+        </div>
+        <form class="ppt-agent-form" method="post" action="{{ url_for('ppt_agent_generate') }}" enctype="multipart/form-data">
+            <label class="ppt-agent-drop" id="ppt-drop-zone">
+                <input type="file" name="docx_file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required id="ppt-file-input">
+                <span class="ppt-agent-drop-icon" aria-hidden="true">📄</span>
+                <span class="ppt-agent-drop-title">点击或拖拽 Word 文件到此处</span>
+                <span class="ppt-agent-drop-hint" id="ppt-file-name">未选择文件</span>
+            </label>
+            <div class="ppt-agent-form-row">
+                <label class="lit-rag-field">
+                    <span>最多内容页数（不含封面）</span>
+                    <input type="number" name="max_slides" value="12" min="5" max="24" step="1">
+                </label>
+                <button type="submit" class="af-btn-submit ppt-agent-submit">开始生成 PPT</button>
+            </div>
+        </form>
+    </section>
+    {% else %}
+    <p class="note ppt-agent-readonly">当前账号仅可查看历史任务与下载，无法提交新任务（需 editor 权限）。</p>
+    {% endif %}
+
+    <section class="section" id="ppt-agent-history">
+        <div class="section-head">
+            <h2 class="section-title">历史任务</h2>
+        </div>
+        <div class="ppt-agent-job-list">
+            {% for j in jobs %}
+            <article class="ppt-agent-job-card" data-status="{{ j['status'] }}">
+                <header>
+                    <span class="af-job-id">#{{ j['id'] }}</span>
+                    <span class="af-status-pill af-status-{{ j['status'] }}">{{ {'completed':'已完成','failed':'失败','running':'运行中','queued':'排队中'}.get(j['status'], j['status']) }}</span>
+                </header>
+                <p class="ppt-agent-job-title">{{ j['deck_title'] or j['source_filename'] }}</p>
+                <p class="note">{{ j['source_filename'] }} · {{ j['created_at'] }}</p>
+                {% if j['status'] == 'completed' %}
+                <p class="note">共 {{ j['slide_count'] }} 页 · {% if j['llm_used'] %}AI{% else %}规则{% endif %}</p>
+                {% if j['summary_text'] %}
+                <p class="ppt-agent-job-summary">{{ j['summary_text'][:200] }}{% if j['summary_text']|length > 200 %}…{% endif %}</p>
+                {% endif %}
+                <div class="ppt-agent-actions">
+                    <a class="af-btn-primary" href="{{ url_for('ppt_agent_download', job_id=j['id']) }}">下载 PPT</a>
+                </div>
+                {% elif j['status'] == 'failed' %}
+                <p class="note ppt-agent-error-text">{{ j['error_text'] or '未知错误' }}</p>
+                {% endif %}
+            </article>
+            {% else %}
+            <div class="af-empty-state">
+                <strong>暂无任务</strong>
+                <p class="note">上传 Word 文档后将在此显示生成记录。</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}
+{% block extra_script %}
+<script>
+(function () {
+    var input = document.getElementById("ppt-file-input");
+    var nameEl = document.getElementById("ppt-file-name");
+    var zone = document.getElementById("ppt-drop-zone");
+    if (!input || !nameEl) return;
+    function showName(file) {
+        nameEl.textContent = file ? file.name + " (" + Math.round(file.size / 1024) + " KB)" : "未选择文件";
+    }
+    input.addEventListener("change", function () {
+        showName(input.files && input.files[0]);
+    });
+    if (zone) {
+        zone.addEventListener("dragover", function (e) { e.preventDefault(); zone.classList.add("is-drag"); });
+        zone.addEventListener("dragleave", function () { zone.classList.remove("is-drag"); });
+        zone.addEventListener("drop", function (e) {
+            e.preventDefault();
+            zone.classList.remove("is-drag");
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                input.files = e.dataTransfer.files;
+                showName(e.dataTransfer.files[0]);
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

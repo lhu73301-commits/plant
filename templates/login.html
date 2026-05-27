@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}管理员登录{% endblock %}
+{% block container_class %} narrow{% endblock %}
+{% block content %}
+        <header class="section section-compact">
+            <p><a href="{{ url_for('index') }}">返回首页</a></p>
+            <h1>管理员登录</h1>
+        </header>
+        <section class="section">
+            {% if msg %}
+                <p class="flash">{{ msg }}</p>
+            {% endif %}
+            <form method="post" class="login-form">
+                <label>用户名</label>
+                <input type="text" name="username" required>
+                <label>密码</label>
+                <input type="password" name="password" required>
+                <button type="submit">登录</button>
+            </form>
+            <p class="note">默认账号：admin / admin123（建议通过环境变量修改）</p>
+        </section>
+{% endblock %}

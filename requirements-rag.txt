@@ -1,0 +1,8 @@
+# 可选：文献向量 RAG（FAISS + 中文/生物医学 embedding）
+# 安装：pip install -r requirements-rag.txt
+# 安装后由管理员在「文献知识发现」页点击「重建向量索引」，或运行 scripts/build_literature_rag_index.py
+
+faiss-cpu>=1.7.4
+numpy>=1.23
+sentence-transformers>=2.2.0
+pypdf>=4.0.0

@@ -1,0 +1,503 @@
+{% extends "base.html" %}
+{% block title %}定制基因集 - 植物 U-box 蛋白综合信息数据库{% endblock %}
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+.wb-intro-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px; }
+.wb-motif-inline { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13px; }
+.wb-motif-inline input[type="text"] { width:140px; padding:6px 8px; border-radius:8px; border:1px solid var(--border); }
+.wb-motif-inline input[type="number"] { width:72px; padding:6px 8px; border-radius:8px; border:1px solid var(--border); }
+.wb-note { font-size:12px; color:var(--text-muted); margin-top:8px; line-height:1.5; }
+.wb-panel[hidden] { display:none !important; }
+</style>
+{% endblock %}
+{% block content %}
+<section class="section section-compact intro-hero">
+    <p><a href="{{ url_for('index') }}">基因数据</a> · <a href="{{ url_for('integrations') }}">分析工作台</a></p>
+    <div class="detail-title-row">
+        <h1>定制基因集</h1>
+        <span class="detail-badge">本地存储</span>
+        <span class="detail-badge detail-badge-soft">热图 · MSA · 富集 · 启动子</span>
+    </div>
+    <p class="note">在任意检索结果表中勾选基因并点击「加入定制基因集」，基因将保存在本机浏览器（LocalStorage，上限约 500 条）。下方工具条基于当前篮子一键分析；表达热图使用预计算矩阵文件 + 确定性伪值填充未收录基因；MSA 优先调用本机 <code>muscle</code>，否则使用简化列对齐；GO 气泡图为演示数据（可替换为 WebGestalt/topGO 服务端调用）；启动子在库内 DNA 5′/3′ 窗口内做正则扫描。</p>
+</section>
+
+<section class="section">
+    <div class="wb-toolbar" aria-label="定制基因集工具">
+        <button type="button" class="copy-btn" id="wb-run-heatmap">一键热图</button>
+        <button type="button" class="copy-btn" id="wb-run-msa">多序列比对</button>
+        <button type="button" class="copy-btn" id="wb-run-go">GO / 富集气泡图</button>
+        <div class="wb-motif-inline">
+            <label>TF 基序</label>
+            <input type="text" id="wb-motif" value="ACGT" maxlength="32" title="DNA，支持简并碱基如 N R Y">
+            <label>窗口(bp)</label>
+            <input type="number" id="wb-upstream" value="2000" min="100" max="5000" step="100">
+            <button type="button" class="copy-btn" id="wb-run-promoter">启动子批量扫描</button>
+        </div>
+        <span class="wb-export-group">
+            <button type="button" class="copy-btn" id="wb-exp-seq">导出序列</button>
+            <button type="button" class="copy-btn" id="wb-exp-meta">导出元数据 CSV</button>
+            <select id="wb-exp-chart-kind" aria-label="导出哪张图" style="padding:6px 8px;border-radius:8px;border:1px solid var(--border);">
+                <option value="heatmap">热图</option>
+                <option value="conservation">保守性条带</option>
+                <option value="bubble">富集气泡</option>
+                <option value="promoter">启动子分布</option>
+            </select>
+            <button type="button" class="copy-btn" id="wb-exp-png">导出 PNG</button>
+            <button type="button" class="copy-btn" id="wb-exp-svg">导出 SVG</button>
+        </span>
+        <button type="button" class="danger" id="wb-clear" style="margin-left:auto;">清空定制基因集</button>
+    </div>
+    <p id="wb-msg" class="flash" role="status" hidden></p>
+
+    <div class="wb-table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>基因 ID</th>
+                    <th>基因名称</th>
+                    <th>物种</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="wb-tbody"></tbody>
+        </table>
+    </div>
+    <p class="wb-note" id="wb-empty-hint">定制基因集为空。请到「基因数据」检索结果中勾选基因并点击「加入定制基因集」，或在基因详情页点击「加入定制基因集」。</p>
+
+    <div id="wb-panel-heatmap" class="wb-panel" hidden>
+        <h3>表达热图（预计算矩阵 / 伪表达）</h3>
+        <p class="wb-note" id="wb-heatmap-note"></p>
+        <canvas id="wbHeatCanvas" width="920" height="360"></canvas>
+    </div>
+
+    <div id="wb-panel-msa" class="wb-panel" hidden>
+        <h3>多序列比对（Clustal 风格文本 + Jalview 式保守性）</h3>
+        <p class="wb-note" id="wb-msa-meta"></p>
+        <pre id="wb-msa-pre" class="wb-msa-pre"></pre>
+        <div class="wb-conservation-wrap"><canvas id="wbConsCanvas" width="920" height="72"></canvas></div>
+    </div>
+
+    <div id="wb-panel-go" class="wb-panel" hidden>
+        <h3>GO / KEGG 富集（气泡图）</h3>
+        <p class="wb-note" id="wb-go-note"></p>
+        <canvas id="wbBubble" height="280"></canvas>
+    </div>
+
+    <div id="wb-panel-promoter" class="wb-panel" hidden>
+        <h3>启动子基序命中分布</h3>
+        <p class="wb-note" id="wb-promoter-note"></p>
+        <div id="wb-promoter-svg-wrap"></div>
+    </div>
+</section>
+
+<details class="section">
+    <summary class="section-title" style="cursor:pointer;">高级：服务端一键分析（会话缓存，可选）</summary>
+    <p class="note">以下为原有表单，结果仅存于服务器会话，与浏览器端定制基因集篮子无关。</p>
+    <form class="upload" method="post" action="{{ url_for('my_gene_set') }}" enctype="multipart/form-data">
+        <label>定制基因集名称</label>
+        <input type="text" name="gene_set_name" placeholder="例如：PUB 候选定制集 A">
+        <label>基因 ID 列表</label>
+        <textarea name="gene_list" rows="5" placeholder="PUB1&#10;PUB2"></textarea>
+        <label>上传基因列表文件</label>
+        <input type="file" name="gene_list_file" accept=".txt,.csv,.tsv,.xlsx">
+        <label>分析模块</label>
+        <div class="detail-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+            <label class="detail-item"><input type="checkbox" name="modules" value="go_kegg" checked> GO / KEGG</label>
+            <label class="detail-item"><input type="checkbox" name="modules" value="msa" checked> MSA</label>
+            <label class="detail-item"><input type="checkbox" name="modules" value="promoter" checked> 启动子</label>
+            <label class="detail-item"><input type="checkbox" name="modules" value="expression" checked> 表达</label>
+        </div>
+        <button type="submit">提交</button>
+    </form>
+    {% if analysis and not analysis.error %}
+    <div class="detail-mini" style="margin-top:12px;">上次会话结果：{{ analysis.name }} · {{ analysis.gene_count }} 基因</div>
+    {% endif %}
+</details>
+{% endblock %}
+{% block extra_script %}
+<script>
+(function () {
+    var tbody = document.getElementById("wb-tbody");
+    var emptyHint = document.getElementById("wb-empty-hint");
+    var msgEl = document.getElementById("wb-msg");
+    var bubbleChart = null;
+
+    function showMsg(text, isErr) {
+        msgEl.textContent = text || "";
+        msgEl.hidden = !text;
+        msgEl.style.background = isErr ? "color-mix(in srgb, #fecaca 60%, transparent)" : "";
+    }
+
+    function genePks() {
+        return UboxWorkbench.list().map(function (x) { return x.id; });
+    }
+
+    function renderTable() {
+        var rows = UboxWorkbench.list();
+        tbody.innerHTML = "";
+        emptyHint.hidden = rows.length > 0;
+        rows.forEach(function (r) {
+            var tr = document.createElement("tr");
+            tr.innerHTML =
+                '<td><a href="/gene/' + r.id + '">' + escapeHtml(r.gene_id) + "</a></td>" +
+                "<td>" + escapeHtml(r.gene_name || "-") + "</td>" +
+                "<td>" + escapeHtml(r.species || "-") + "</td>" +
+                '<td><button type="button" class="copy-btn wb-rm" data-id="' + r.id + '">移除</button></td>';
+            tbody.appendChild(tr);
+        });
+        tbody.querySelectorAll(".wb-rm").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                UboxWorkbench.remove(btn.getAttribute("data-id"));
+                renderTable();
+            });
+        });
+    }
+
+    function escapeHtml(s) {
+        var d = document.createElement("div");
+        d.textContent = s;
+        return d.innerHTML;
+    }
+
+    document.getElementById("wb-clear").addEventListener("click", function () {
+        if (!confirm("确认清空定制基因集？")) return;
+        UboxWorkbench.clear();
+        renderTable();
+        showMsg("已清空定制基因集");
+    });
+
+    async function postJSON(url, body) {
+        var res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok) throw new Error(data.error || res.statusText);
+        return data;
+    }
+
+    function heatColor(t) {
+        t = Math.max(0, Math.min(1, t));
+        var r = Math.round(40 + t * 200);
+        var g = Math.round(80 + t * 160);
+        var b = Math.round(180 - t * 140);
+        return "rgb(" + r + "," + g + "," + b + ")";
+    }
+
+    document.getElementById("wb-run-heatmap").addEventListener("click", async function () {
+        var pks = genePks();
+        if (!pks.length) return showMsg("定制基因集为空", true);
+        showMsg("正在生成热图…");
+        try {
+            var data = await postJSON("/api/workbench/heatmap", { gene_pks: pks });
+            document.getElementById("wb-panel-heatmap").hidden = false;
+            document.getElementById("wb-heatmap-note").textContent = data.note || "";
+            var canvas = document.getElementById("wbHeatCanvas");
+            var ctx = canvas.getContext("2d");
+            var samples = data.samples || [];
+            var genes = data.gene_ids || [];
+            var matrix = data.matrix || [];
+            var cellW = Math.max(14, Math.min(48, Math.floor(720 / Math.max(1, samples.length))));
+            var cellH = 22;
+            canvas.width = 80 + samples.length * cellW;
+            canvas.height = 48 + genes.length * cellH;
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#334155";
+            ctx.font = "11px sans-serif";
+            samples.forEach(function (s, j) {
+                ctx.save();
+                ctx.translate(76 + j * cellW + cellW / 2, 16);
+                ctx.rotate(-Math.PI / 6);
+                ctx.fillText(s, 0, 0);
+                ctx.restore();
+            });
+            matrix.forEach(function (row, i) {
+                var gmin = Math.min.apply(null, row);
+                var gmax = Math.max.apply(null, row);
+                var span = gmax - gmin || 1;
+                ctx.fillStyle = "#0f172a";
+                ctx.fillText(genes[i] || "", 4, 44 + i * cellH);
+                row.forEach(function (v, j) {
+                    var t = (v - gmin) / span;
+                    ctx.fillStyle = heatColor(t);
+                    ctx.fillRect(76 + j * cellW, 32 + i * cellH, cellW - 2, cellH - 4);
+                });
+            });
+            showMsg("热图已生成");
+        } catch (e) {
+            showMsg(e.message || String(e), true);
+        }
+    });
+
+    document.getElementById("wb-run-msa").addEventListener("click", async function () {
+        var pks = genePks();
+        if (pks.length < 2) return showMsg("比对至少需要 2 条序列", true);
+        showMsg("正在比对…（若已安装 MUSCLE 可能稍久）");
+        try {
+            var data = await postJSON("/api/workbench/msa", { gene_pks: pks });
+            document.getElementById("wb-panel-msa").hidden = false;
+            document.getElementById("wb-msa-pre").textContent = data.clustal || "";
+            document.getElementById("wb-msa-meta").textContent = "算法状态：" + (data.method || "");
+            var cons = data.conservation || [];
+            var cnv = document.getElementById("wbConsCanvas");
+            var cx = cnv.getContext("2d");
+            var W = Math.max(920, cons.length + 80);
+            cnv.width = W;
+            cnv.height = 64;
+            cx.fillStyle = "#fff";
+            cx.fillRect(0, 0, W, 64);
+            var barW = Math.max(1, Math.floor((W - 60) / Math.max(1, cons.length)));
+            cons.forEach(function (p, i) {
+                var h = Math.round(p * 52);
+                cx.fillStyle = heatColor(p);
+                cx.fillRect(50 + i * barW, 56 - h, Math.max(1, barW - 1), h);
+            });
+            cx.fillStyle = "#64748b";
+            cx.font = "11px sans-serif";
+            cx.fillText("保守性（列方向）", 4, 14);
+            showMsg("比对完成");
+        } catch (e) {
+            showMsg(e.message || String(e), true);
+        }
+    });
+
+    document.getElementById("wb-run-go").addEventListener("click", async function () {
+        var pks = genePks();
+        if (!pks.length) return showMsg("定制基因集为空", true);
+        showMsg("正在准备富集气泡…");
+        try {
+            var data = await postJSON("/api/workbench/enrichment", { gene_pks: pks });
+            document.getElementById("wb-panel-go").hidden = false;
+            document.getElementById("wb-go-note").textContent = (data.note || "") + " 模式：" + (data.mode || "");
+            var terms = data.terms || [];
+            var ctx = document.getElementById("wbBubble").getContext("2d");
+            if (bubbleChart) bubbleChart.destroy();
+            var chartText = "#000000";
+            var chartGrid = "rgba(0, 0, 0, 0.12)";
+            bubbleChart = new Chart(ctx, {
+                type: "bubble",
+                data: {
+                    datasets: [{
+                        label: "条目",
+                        data: terms.map(function (t) {
+                            return {
+                                x: t.gene_ratio * 100,
+                                y: -Math.log10(Math.max(t.pvalue, 1e-25)),
+                                r: 6 + (t.gene_count || 1) * 2.5,
+                            };
+                        }),
+                        backgroundColor: "rgba(0, 0, 0, 0.15)",
+                        borderColor: "#000000",
+                        borderWidth: 1.2,
+                    }],
+                },
+                options: {
+                    backgroundColor: "#ffffff",
+                    plugins: {
+                        tooltip: {
+                            titleColor: chartText,
+                            bodyColor: chartText,
+                            backgroundColor: "#ffffff",
+                            borderColor: "#000000",
+                            borderWidth: 1,
+                            callbacks: {
+                                label: function (c) {
+                                    var t = terms[c.dataIndex];
+                                    return t ? (t.term || "") + " (" + (t.source || "") + ")" : "";
+                                },
+                            },
+                        },
+                        legend: { display: false },
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: "Gene ratio (%)", color: chartText },
+                            ticks: { color: chartText },
+                            grid: { color: chartGrid },
+                            border: { color: chartText },
+                        },
+                        y: {
+                            title: { display: true, text: "-log10(p)", color: chartText },
+                            ticks: { color: chartText },
+                            grid: { color: chartGrid },
+                            border: { color: chartText },
+                        },
+                    },
+                },
+            });
+            showMsg("气泡图已生成（演示数据时可替换为 WebGestalt/topGO）");
+        } catch (e) {
+            showMsg(e.message || String(e), true);
+        }
+    });
+
+    function renderPromoter(payload) {
+        var genes = payload.genes || [];
+        var W = 920;
+        var rowH = 26;
+        var pad = 36;
+        var H = pad + genes.length * rowH + 20;
+        var svgNS = "http://www.w3.org/2000/svg";
+        var svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+        svg.setAttribute("class", "wb-promoter-svg");
+        svg.setAttribute("id", "wbPromoterSvg");
+        var up = payload.upstream || 2000;
+        genes.forEach(function (g, idx) {
+            var y = pad + idx * rowH;
+            var bar = document.createElementNS(svgNS, "rect");
+            bar.setAttribute("x", "120");
+            bar.setAttribute("y", y);
+            bar.setAttribute("width", W - 140);
+            bar.setAttribute("height", "14");
+            bar.setAttribute("rx", "6");
+            bar.setAttribute("fill", "#e2e8f0");
+            svg.appendChild(bar);
+            var lab = document.createElementNS(svgNS, "text");
+            lab.setAttribute("x", "8");
+            lab.setAttribute("y", y + 11);
+            lab.setAttribute("font-size", "11");
+            lab.setAttribute("fill", "#334155");
+            lab.textContent = (g.gene_id || "").slice(0, 18);
+            svg.appendChild(lab);
+            (g.hits || []).forEach(function (h) {
+                var x0 = 120 + (h.start / up) * (W - 140);
+                var x1 = 120 + (h.end / up) * (W - 140);
+                var dot = document.createElementNS(svgNS, "rect");
+                dot.setAttribute("x", x0);
+                dot.setAttribute("y", y + 4);
+                dot.setAttribute("width", Math.max(3, x1 - x0));
+                dot.setAttribute("height", "6");
+                dot.setAttribute("rx", "2");
+                dot.setAttribute("fill", "#ca8a04");
+                svg.appendChild(dot);
+            });
+        });
+        var wrap = document.getElementById("wb-promoter-svg-wrap");
+        wrap.innerHTML = "";
+        wrap.appendChild(svg);
+    }
+
+    document.getElementById("wb-run-promoter").addEventListener("click", async function () {
+        var pks = genePks();
+        if (!pks.length) return showMsg("定制基因集为空", true);
+        var motif = document.getElementById("wb-motif").value.trim() || "ACGT";
+        var upstream = parseInt(document.getElementById("wb-upstream").value, 10) || 2000;
+        showMsg("正在扫描启动子…");
+        try {
+            var data = await postJSON("/api/workbench/promoter", {
+                gene_pks: pks,
+                motif: motif,
+                upstream: upstream,
+            });
+            document.getElementById("wb-panel-promoter").hidden = false;
+            document.getElementById("wb-promoter-note").textContent =
+                "正则：" + (data.regex || "") + " · 窗口 " + (data.upstream || upstream) + " bp";
+            renderPromoter(data);
+            showMsg("启动子扫描完成");
+        } catch (e) {
+            showMsg(e.message || String(e), true);
+        }
+    });
+
+    document.getElementById("wb-exp-seq").addEventListener("click", async function () {
+        var pks = genePks();
+        if (!pks.length) return showMsg("定制基因集为空", true);
+        try {
+            var data = await postJSON("/api/workbench/rows", { gene_pks: pks });
+            var lines = [];
+            (data.rows || []).forEach(function (r) {
+                var seq = (r.protein_sequence || "").trim();
+                if (!seq) return;
+                lines.push(">" + r.gene_id + "|" + (r.gene_name || "-") + "|" + (r.species || "-"));
+                lines.push(seq);
+            });
+            if (!lines.length) return showMsg("所选基因无蛋白序列", true);
+            downloadBlob("workbench_proteins.fasta", new Blob([lines.join("\n")], { type: "text/plain" }));
+            showMsg("已下载 FASTA");
+        } catch (e) {
+            showMsg(e.message || String(e), true);
+        }
+    });
+
+    document.getElementById("wb-exp-meta").addEventListener("click", async function () {
+        var pks = genePks();
+        if (!pks.length) return showMsg("定制基因集为空", true);
+        try {
+            var data = await postJSON("/api/workbench/rows", { gene_pks: pks });
+            var cols = ["gene_id", "gene_name", "species", "chromosome", "start_pos", "end_pos", "strand", "protein_length", "description"];
+            var esc = function (v) {
+                var s = v == null ? "" : String(v);
+                if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+                return s;
+            };
+            var head = cols.join(",");
+            var body = (data.rows || [])
+                .map(function (r) {
+                    return cols.map(function (c) { return esc(r[c]); }).join(",");
+                })
+                .join("\n");
+            downloadBlob("workbench_metadata.csv", new Blob(["\ufeff" + head + "\n" + body], { type: "text/csv;charset=utf-8" }));
+            showMsg("已下载 CSV");
+        } catch (e) {
+            showMsg(e.message || String(e), true);
+        }
+    });
+
+    function downloadBlob(name, blob) {
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+
+    document.getElementById("wb-exp-png").addEventListener("click", function () {
+        var kind = document.getElementById("wb-exp-chart-kind").value;
+        var canvas =
+            kind === "heatmap"
+                ? document.getElementById("wbHeatCanvas")
+                : kind === "conservation"
+                  ? document.getElementById("wbConsCanvas")
+                  : kind === "bubble"
+                    ? document.getElementById("wbBubble")
+                    : null;
+        if (canvas) {
+            canvas.toBlob(function (blob) {
+                if (!blob) return showMsg("导出失败", true);
+                downloadBlob("workbench_" + kind + ".png", blob);
+                showMsg("已导出 PNG");
+            });
+            return;
+        }
+        if (kind === "promoter") {
+            showMsg("启动子图为 SVG，请使用「导出 SVG」", true);
+            return;
+        }
+        showMsg("请先生成对应图表", true);
+    });
+
+    document.getElementById("wb-exp-svg").addEventListener("click", function () {
+        var kind = document.getElementById("wb-exp-chart-kind").value;
+        if (kind !== "promoter") {
+            showMsg("当前仅启动子分布支持 SVG；热图/比对请用 PNG", true);
+            return;
+        }
+        var svg = document.getElementById("wbPromoterSvg");
+        if (!svg) return showMsg("请先生成启动子图", true);
+        var ser = new XMLSerializer().serializeToString(svg);
+        downloadBlob(
+            "workbench_promoter.svg",
+            new Blob(['<?xml version="1.0" encoding="UTF-8"?>' + ser], { type: "image/svg+xml" }),
+        );
+        showMsg("已导出 SVG");
+    });
+
+    document.addEventListener("DOMContentLoaded", renderTable);
+    document.addEventListener("ubox-workbench-changed", renderTable);
+})();
+</script>
+{% endblock %}

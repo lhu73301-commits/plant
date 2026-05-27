@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}表达图谱 · 植物 U-box{% endblock %}
+{% block container_class %} sci-workspace{% endblock %}
+{% block content %}
+<div class="sci-hero">
+    <h1 class="sci-hero-title">表达图谱</h1>
+    <p class="sci-hero-lead">胁迫条件：<strong>对照 · 干旱 · 盐 · ABA · 冷</strong>。当前为基于本地 PUB 候选基因与<strong>确定性伪表达矩阵</strong>的演示可视化，用于平台流程验证；接入真实 TPM/FPKM 后可替换数据源。</p>
+</div>
+
+{% if bundle and bundle.ok %}
+<div class="sci-card sci-card-wide">
+    <p class="sci-disclaimer">{{ bundle.disclaimer }}</p>
+    <div class="sci-viz-row">
+        <div class="sci-viz-cell">{{ bundle.heatmap_svg|safe }}</div>
+        <div class="sci-viz-cell">{{ bundle.curves_svg|safe }}</div>
+    </div>
+    <h3 class="sci-card-title">基因列表（节选）</h3>
+    <ul class="sci-gene-chips">
+        {% for g in bundle.genes[:20] %}
+        <li><code>{{ g.gene_id }}</code> <span class="sci-muted">{{ g.species }}</span></li>
+        {% endfor %}
+    </ul>
+</div>
+{% else %}
+<div class="sci-card"><p class="sci-muted">无法构建表达图谱：{{ bundle.reason if bundle else '未知原因' }}。请先导入基因数据。</p></div>
+{% endif %}
+
+<p class="sci-muted"><a href="{{ url_for('research_workspace_home') }}">← 返回工作台</a> · <a href="{{ url_for('literature_qa') }}">文献问答</a></p>
+{% endblock %}

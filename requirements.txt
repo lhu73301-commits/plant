@@ -1,0 +1,8 @@
+Flask
+openpyxl
+waitress
+biopython
+python-docx
+python-pptx
+fpdf2
+# 可选文献向量 RAG：见 requirements-rag.txt（faiss + sentence-transformers）

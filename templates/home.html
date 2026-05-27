@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}植物 U-box 基因数据库平台{% endblock %}
+{% block container_class %} portal-home-main{% endblock %}
+{% block content %}
+<div class="portal-home">
+    <section class="portal-hero" aria-labelledby="portal-hero-title">
+        <div class="portal-hero-inner">
+            <p class="portal-hero-kicker">植物 U-box · E3 泛素连接酶资源库</p>
+            <h1 id="portal-hero-title" class="portal-hero-title">植物 U-box 基因数据库平台</h1>
+            <p class="portal-hero-tagline">面向植物 U-box 基因探索与功能分析的一体化平台</p>
+            {% if username %}
+                <p class="portal-hero-session">已登录：<strong>{{ username }}</strong>{% if role %} · {{ role }}{% endif %}</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="portal-search-card" aria-label="检索基因">
+        <form class="portal-search-form" method="get" action="{{ url_for('index') }}" role="search">
+            <div class="portal-search-fields">
+                <label class="portal-search-field">
+                    <span class="portal-search-label">基因 ID / 名称</span>
+                    <input type="text" name="gene" autocomplete="off" placeholder="如 OsPUB73" value="">
+                </label>
+                <label class="portal-search-field">
+                    <span class="portal-search-label">物种</span>
+                    <input type="text" name="species" list="portal-species-datalist" autocomplete="off" placeholder="如 Arabidopsis" value="">
+                    <datalist id="portal-species-datalist">
+                        {% for sp in species_options %}
+                            <option value="{{ sp }}"></option>
+                        {% endfor %}
+                    </datalist>
+                </label>
+                <label class="portal-search-field">
+                    <span class="portal-search-label">关键词</span>
+                    <input type="text" name="keyword" autocomplete="off" placeholder="如 drought" value="">
+                </label>
+            </div>
+            <div class="portal-search-actions">
+                <button type="submit" class="portal-btn-primary">检索</button>
+                <a class="portal-btn-ghost" href="{{ url_for('index') }}">高级浏览</a>
+            </div>
+        </form>
+    </section>
+
+    <section class="portal-stats" aria-label="数据库统计">
+        <article class="portal-stat-card">
+            <span class="portal-stat-value">{{ "{:,}".format(total_genes|int) }}</span>
+            <span class="portal-stat-label">基因条目</span>
+        </article>
+        <article class="portal-stat-card">
+            <span class="portal-stat-value">{{ total_species }}</span>
+            <span class="portal-stat-label">物种数</span>
+        </article>
+        <article class="portal-stat-card">
+            <span class="portal-stat-value">{{ "{:,}".format(total_literature|int) }}</span>
+            <span class="portal-stat-label">文献条目</span>
+        </article>
+        <article class="portal-stat-card">
+            <span class="portal-stat-value">{{ analysis_tool_count }}</span>
+            <span class="portal-stat-label">分析工具</span>
+        </article>
+    </section>
+
+    <section class="portal-modules" aria-labelledby="portal-modules-heading">
+        <h2 id="portal-modules-heading" class="portal-section-title">探索平台功能</h2>
+        <p class="portal-section-lead">浏览、序列分析、功能注释与文献支持的发现入口。</p>
+        <div class="portal-module-grid">
+            <a class="portal-module-card" href="{{ url_for('index') }}">
+                <span class="portal-module-icon" aria-hidden="true">◇</span>
+                <h3>基因浏览器</h3>
+                <p>跨物种筛选与查看 U-box 基因，支持导出友好表格。</p>
+            </a>
+            <a class="portal-module-card" href="{{ url_for('integrations') }}">
+                <span class="portal-module-icon" aria-hidden="true">≋</span>
+                <h3>序列分析</h3>
+                <p>BLAST 比对、多序列比对视图与 AlphaFold 相关工作流。</p>
+            </a>
+            <a class="portal-module-card" href="{{ url_for('integrations') }}#alphafold-overview">
+                <span class="portal-module-icon" aria-hidden="true">◎</span>
+                <h3>功能注释</h3>
+                <p>InterPro 式结构域扫描与结构上下文，辅助机制假设。</p>
+            </a>
+            <a class="portal-module-card" href="{{ url_for('literature_qa') }}">
+                <span class="portal-module-icon" aria-hidden="true">❡</span>
+                <h3>文献与 AI 助手</h3>
+                <p>检索本地文献库，可选大模型基于摘录的综合回答。</p>
+            </a>
+            <a class="portal-module-card" href="{{ url_for('ppt_agent') }}">
+                <span class="portal-module-icon" aria-hidden="true">▣</span>
+                <h3>PPT Agent</h3>
+                <p>上传 Word 文档，自动总结并生成演示文稿。</p>
+            </a>
+        </div>
+    </section>
+
+    <section class="portal-why" aria-labelledby="portal-why-heading">
+        <div class="portal-why-inner">
+            <h2 id="portal-why-heading" class="portal-section-title">平台优势</h2>
+            <ul class="portal-why-list">
+                <li><strong>多物种整合</strong> — 统一标识与物种感知视图的基因记录。</li>
+                <li><strong>AI 辅助文献探索</strong> — 检索本地语料，可选带引用的流式回答。</li>
+                <li><strong>GO / KEGG 式富集</strong> — 工作台流水线提供功能背景（在注释可用时）。</li>
+                <li><strong>REST 接口</strong> — 程序化访问基因、任务、知识图谱与跨物种工具。</li>
+            </ul>
+            <p class="portal-why-meta">参考指标（UTC）：{{ science_generated_at }} · 质量摘要：{{ science_quality }}</p>
+        </div>
+    </section>
+
+    {% if latest_literature and latest_literature|length > 0 %}
+    <section class="portal-literature" aria-labelledby="portal-lit-heading">
+        <div class="portal-lit-head">
+            <h2 id="portal-lit-heading" class="portal-section-title">最新文献</h2>
+            <a class="portal-text-link" href="{{ url_for('literature_qa') }}">打开文献工作区 →</a>
+        </div>
+        <ul class="portal-lit-list">
+            {% for lit in latest_literature %}
+            <li>
+                <a class="portal-lit-title" href="{{ lit['url'] }}" target="_blank" rel="noopener noreferrer">{{ lit['title'] }}</a>
+                <span class="portal-lit-meta">
+                    {% if lit['journal'] %}{{ lit['journal'] }}{% endif %}
+                    {% if lit['pub_year'] %} · {{ lit['pub_year'] }}{% endif %}
+                    {% if lit['pmid'] %} · PMID {{ lit['pmid'] }}{% endif %}
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
